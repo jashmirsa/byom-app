@@ -1,19 +1,14 @@
-import { Bell, Disc3, Menu, Shield, Sparkles } from 'lucide-react'
+import { Bell, Menu, Shield } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { ACCOUNT_TYPES, useAccount } from '../context/AccountContext'
+import { useAccount } from '../context/AccountContext'
 import { useAuth } from '../context/AuthContext'
 import { useNotifications } from '../context/NotificationsContext'
 import { WORKSPACES } from '../data/navigation'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
 import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 
-export const ACCOUNT_OPTIONS = [
-  { value: ACCOUNT_TYPES.DJ, label: ACCOUNT_TYPE_LABELS.dj, icon: Disc3 },
-  { value: ACCOUNT_TYPES.INFLUENCER, label: ACCOUNT_TYPE_LABELS.influencer, icon: Sparkles },
-]
-
 export default function TopBar({ onMenu }) {
-  const { accountType, setAccountType } = useAccount()
+  const { accountType } = useAccount()
   const { activeWorkspace } = useAuth()
   const { pathname } = useLocation()
   const { unreadCount, pulseKey } = useNotifications()
@@ -44,26 +39,9 @@ export default function TopBar({ onMenu }) {
             B.Y.O.M ADMIN MODE
           </span>
         ) : (
-        <div className="flex rounded-full border border-white/10 bg-white/[0.03] p-1" role="group" aria-label="Account type">
-          {ACCOUNT_OPTIONS.map((option) => {
-            const Icon = option.icon
-            const isActive = accountType === option.value
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setAccountType(option.value)}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                  isActive ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                <span className="hidden whitespace-nowrap sm:inline">{option.label}</span>
-              </button>
-            )
-          })}
-        </div>
+          <span className="hidden items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium tracking-wide text-zinc-300 sm:inline-flex">
+            Account type: <span className="text-white">{ACCOUNT_TYPE_LABELS[accountType]}</span>
+          </span>
         )}
 
         <Link

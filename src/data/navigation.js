@@ -42,6 +42,7 @@
 } from 'lucide-react'
 
 // Each page''s `id` maps to a dedicated component in App.jsx; pages without one render a placeholder.
+// djOnly: true means only show for DJ accounts; influencerOnly: true means only show for Influencer accounts
 export const SECTIONS = [
   {
     id: 'overview',
@@ -50,9 +51,22 @@ export const SECTIONS = [
     icon: LayoutDashboard,
     pages: [
       { id: 'home', label: 'Home', icon: House, path: '/overview/home', description: 'Your week, revenue and upcoming work at a glance.' },
-      { id: 'card-snapshot', label: 'My Card Snapshot', icon: IdCard, path: '/overview/card-snapshot', description: 'Preview your public card and share it.' },
+      { id: 'card-snapshot', label: 'My Creator Card Snapshot', icon: IdCard, path: '/overview/card-snapshot', description: 'Preview your public card and share it.', influencerOnly: true },
+      { id: 'card-snapshot', label: 'My Card Snapshot', icon: IdCard, path: '/overview/card-snapshot', description: 'Preview your public card and share it.', djOnly: true },
       { id: 'quick-actions', label: 'Quick Actions & Alerts', icon: Zap, path: '/overview/quick-actions', description: 'Common shortcuts and items needing attention.' },
       { id: 'important-links', label: 'Important Links', icon: Link2, path: '/overview/important-links', description: 'Your link vault for bookings, press and payments.' },
+    ],
+  },
+  {
+    id: 'brand-deals',
+    slug: 'brand-deals',
+    label: 'Brand Deals & Campaigns',
+    icon: Handshake,
+    influencerOnly: true,
+    pages: [
+      { id: 'active-campaigns', label: 'Active Campaigns', icon: Handshake, path: '/campaigns/active', description: 'View and manage your active brand campaigns.' },
+      { id: 'deliverables', label: 'Deliverables & Deadlines', icon: CalendarCheck, path: '/campaigns/deliverables', description: 'Track content deliverables and campaign deadlines.' },
+      { id: 'brand-contacts', label: 'Brand & Agency Contacts', icon: Users, path: '/campaigns/contacts', description: 'Manage brands and agencies you work with.' },
     ],
   },
   {
@@ -60,11 +74,12 @@ export const SECTIONS = [
     slug: 'booking-planner',
     label: 'Booking Planner',
     icon: CalendarDays,
+    djOnly: true,
     pages: [
       { id: 'my-gigs', label: 'My Gigs', icon: CalendarDays, path: '/booking/my-gigs', description: 'Every gig in one timeline with status tracking.' },
       { id: 'add-gig', label: 'Add New Gig', icon: CalendarPlus, path: '/booking/add-gig', description: 'Log a new booking with date, venue and fee.', hidden: true },
       { id: 'venues-db', label: 'Venue & Promoter Database', icon: MapPin, path: '/booking/venues', description: 'Contacts for venues and promoters you work with.' },
-      { id: 'gig-guide', label: 'Generate Gig Guide', icon: FileText, path: '/booking/gig-guide', djOnly: true, description: 'Build a shareable guide for each gig.' },
+      { id: 'gig-guide', label: 'Generate Gig Guide', icon: FileText, path: '/booking/gig-guide', description: 'Build a shareable guide for each gig.' },
     ],
   },
   {
@@ -82,11 +97,23 @@ export const SECTIONS = [
     slug: 'invoices',
     label: 'Invoices',
     icon: Receipt,
+    djOnly: true,
     pages: [
       { id: 'my-invoices', label: 'My Invoices', icon: Files, path: '/invoices/all', description: 'Search, sort and manage every invoice you have created.', activePaths: ['/invoices/create'] },
       { id: 'create-invoice', label: 'Create New Invoice', icon: FilePlus, path: '/invoices/create', description: 'Draft and send a new invoice.', hidden: true },
       { id: 'invoice-templates', label: 'Invoice Templates', icon: LayoutTemplate, path: '/invoices/templates', description: 'Reusable templates and contract wording.' },
       { id: 'invoice-details', label: 'Invoice Details & Assets', icon: ReceiptText, path: '/invoices/details', description: 'Track payment status and attached files.' },
+    ],
+  },
+  {
+    id: 'invoices-influencer',
+    slug: 'invoices-influencer',
+    label: 'Invoices & Rates',
+    icon: Receipt,
+    influencerOnly: true,
+    pages: [
+      { id: 'my-invoices', label: 'Campaign Invoices', icon: Files, path: '/invoices/all', description: 'View and manage campaign invoices.', activePaths: ['/invoices/create'] },
+      { id: 'rate-card', label: 'Rate Card Builder', icon: CreditCard, path: '/media/rate-card', description: 'Create and manage your influencer rate card.' },
     ],
   },
   {
@@ -98,7 +125,6 @@ export const SECTIONS = [
       { id: 'press-kit', label: 'Create Press Kit', icon: Newspaper, path: '/media/press-kit', description: 'Assemble your bio, stats and contact sheet.' },
       { id: 'upload-press', label: 'Upload Press Media', icon: ImagePlus, path: '/media/upload-press', description: 'Store photos, logos and artwork.' },
       { id: 'upload-mixes', label: 'Upload Mixes (YouTube)', icon: Video, path: '/media/upload-mixes', djOnly: true, description: 'Publish and organise your mixes.' },
-      { id: 'rate-card', label: 'Rate Card', icon: CreditCard, path: '/media/rate-card', description: 'Build a holographic rate card for download.' },
     ],
   },
   {
@@ -107,7 +133,7 @@ export const SECTIONS = [
     label: 'Networking Tools',
     icon: Network,
     pages: [
-      { id: 'find-venues', label: 'Find Venues', icon: Search, path: '/networking/find-venues', description: 'Discover venues that match your sound.' },
+      { id: 'find-venues', label: 'Find Venues', icon: Search, path: '/networking/find-venues', djOnly: true, description: 'Discover venues that match your sound.' },
       { id: 'social-tools', label: 'Social Media Tools', icon: Share2, path: '/networking/social-tools', description: 'Plan and schedule social posts.' },
       { id: 'find-brands', label: 'Find Brands', icon: Handshake, path: '/networking/find-brands', description: 'Browse brands looking for creators.' },
       { id: 'draft-pitch', label: 'Draft A Pitch', icon: PenLine, path: '/networking/draft-pitch', description: 'Write outreach emails and proposals.' },
@@ -119,7 +145,8 @@ export const SECTIONS = [
     label: 'Account & Settings',
     icon: UserRoundCog,
     pages: [
-      { id: 'my-card', label: 'My Card', icon: UserRound, path: '/account/my-card', description: 'Edit the details on your public card.' },
+      { id: 'my-card', label: 'My Creator Card', icon: UserRound, path: '/account/my-card', description: 'Edit your creator card and deliverables.', influencerOnly: true },
+      { id: 'my-card', label: 'My Card', icon: UserRound, path: '/account/my-card', description: 'Edit the details on your public card.', djOnly: true },
       { id: 'brand-kit', label: 'Brand Kit Upload', icon: Palette, path: '/account/brand-kit', description: 'Logos, colours and fonts for your materials.' },
       { id: 'app-settings', label: 'App Customisation Settings', icon: Settings, path: '/account/settings', description: 'Personalise how B.Y.O.M looks and behaves.' },
     ],
@@ -130,7 +157,8 @@ export const SECTIONS = [
     label: 'Notifications',
     icon: Bell,
     pages: [
-      { id: 'bookings', label: 'Bookings', icon: CalendarCheck, path: '/notifications/bookings', description: 'Booking enquiries, confirmations and deposits.' },
+      { id: 'bookings', label: 'Bookings', icon: CalendarCheck, path: '/notifications/bookings', djOnly: true, description: 'Booking enquiries, confirmations and deposits.' },
+      { id: 'bookings', label: 'Brand Inquiries', icon: CalendarCheck, path: '/notifications/bookings', influencerOnly: true, description: 'Brand campaign inquiries and messages.' },
       { id: 'system-updates', label: 'System Updates', icon: Info, path: '/notifications/updates', description: 'Product news and account messages.' },
     ],
   },
@@ -168,7 +196,17 @@ export const DEFAULT_PATH = SECTIONS[0].pages[0].path
 export const ADMIN_DEFAULT_PATH = '/admin/home'
 
 export function getVisiblePages(section, isDJ) {
-  return section.pages.filter((page) => !page.hidden && !page.userHidden && (isDJ || !page.djOnly))
+  const isInfluencer = !isDJ
+  return section.pages.filter(
+    (page) => !page.hidden && !page.userHidden && (isDJ || !page.djOnly) && (isInfluencer || !page.influencerOnly)
+  )
+}
+
+export function getVisibleSections(isDJ) {
+  const isInfluencer = !isDJ
+  return SECTIONS.filter(
+    (section) => !section.hidden && (isDJ || !section.djOnly) && (isInfluencer || !section.influencerOnly)
+  )
 }
 
 export function getSectionDefaultPath(section, isDJ) {

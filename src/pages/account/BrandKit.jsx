@@ -2,10 +2,9 @@ import { useState } from 'react'
 import ImageDropzone from '../../components/ImageDropzone'
 import PageHeader from '../../components/PageHeader'
 import SaveChangesButton from '../../components/SaveChangesButton'
-import Segmented from '../../components/Segmented'
 import SocialPlatformIcon from '../../components/SocialPlatformIcon'
 import TextField from '../../components/TextField'
-import { ACCOUNT_TYPES, useAccount } from '../../context/AccountContext'
+import { useAccount } from '../../context/AccountContext'
 import { useAuth } from '../../context/AuthContext'
 import { isUsernameTaken } from '../../lib/auth'
 import { useMedia } from '../../context/MediaContext'
@@ -13,15 +12,12 @@ import { useSaveAction } from '../../hooks/useSaveAction'
 import { CURRENCIES, isValidEmail } from '../../lib/bookings'
 import { BUTTON_GHOST } from '../../lib/classes'
 import { SOCIAL_LINK_FIELDS, normalizeSlug } from '../../lib/brandKit'
+import { ACCOUNT_TYPE_LABELS } from '../../lib/accountLabels'
 
-const ROLE_OPTIONS = [
-  { value: ACCOUNT_TYPES.DJ, label: 'Artist / DJ' },
-  { value: ACCOUNT_TYPES.INFLUENCER, label: 'Influencer' },
-]
 const LOGO_OPTIONS = { maxDimension: 480, outputType: 'image/png' }
 
 export default function BrandKit() {
-  const { brandKit, updateBrandKit, accountType, setAccountType } = useAccount()
+  const { brandKit, updateBrandKit, accountType } = useAccount()
   const { pressKit, updatePressKit, saveMedia } = useMedia()
   const { users, currentUser } = useAuth()
   const [draft, setDraft] = useState(brandKit)
@@ -127,13 +123,14 @@ export default function BrandKit() {
           <h2 className="text-sm font-semibold text-white">Site Identity & Contact</h2>
 
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs tracking-wide text-zinc-400 uppercase">Role</span>
-            <Segmented
-              label="Role"
-              options={ROLE_OPTIONS}
-              value={accountType}
-              onChange={setAccountType}
-            />
+            <span className="text-xs tracking-wide text-zinc-400 uppercase">Account Type</span>
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-white">{ACCOUNT_TYPE_LABELS[accountType]}</span>
+                <span className="inline-block rounded-full bg-accent/20 px-2.5 py-0.5 text-[10px] font-semibold text-accent">LOCKED</span>
+              </div>
+              <p className="mt-2 text-xs text-zinc-500">Single-role account — locked to your registered creator type. Cannot be changed.</p>
+            </div>
           </div>
 
           <TextField label="Display name" value={draft.displayName} onChange={setField('displayName')} />

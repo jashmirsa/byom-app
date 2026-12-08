@@ -81,6 +81,13 @@ export default function SignUp() {
           <span className="text-xs tracking-wide text-zinc-400 uppercase">I am a</span>
           <Segmented label="Account type" options={ACCOUNT_OPTIONS} value={form.accountType} onChange={(accountType) => setForm((current) => ({ ...current, accountType }))} />
         </div>
+        
+        <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+          <p className="text-xs text-zinc-400">
+            <span className="font-semibold text-white">Choose carefully:</span> Each B.Y.O.M account supports one role only (Artist / DJ or Influencer) and cannot be switched or combined later.
+          </p>
+        </div>
+
         <TextField label="Display name" value={form.displayName} onChange={set('displayName')} />
         <TextField label="Username / card link" value={form.username} onChange={set('username')} placeholder="Defaults to your display name" />
         <TextField label="Email" type="email" value={form.email} onChange={set('email')} />

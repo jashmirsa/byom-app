@@ -36,6 +36,24 @@ export const THEME_PRESETS = [
     glassEdge: 'rgb(129 140 248 / 0.18)',
     glow: 'rgb(99 102 241 / 0.06)',
   },
+  {
+    id: 'creator-rose',
+    label: 'Creator Rose',
+    description: 'Refined champagne and rose-gold for influencers.',
+    bg: '#06050a',
+    glassFill: 'rgb(245 237 230 / 0.04)',
+    glassEdge: 'rgb(217 119 141 / 0.16)',
+    glow: 'rgb(217 119 141 / 0.05)',
+  },
+  {
+    id: 'creator-violet',
+    label: 'Creator Violet',
+    description: 'Electric violet accent for content creators.',
+    bg: '#050609',
+    glassFill: 'rgb(255 255 255 / 0.03)',
+    glassEdge: 'rgb(167 139 250 / 0.18)',
+    glow: 'rgb(167 139 250 / 0.07)',
+  },
 ]
 
 const BLUR_LEVELS = { subtle: '10px', standard: '24px', heavy: '40px' }

@@ -28,6 +28,9 @@ import DraftPitch from './pages/networking/DraftPitch'
 import MyCard from './pages/account/MyCard'
 import BrandKit from './pages/account/BrandKit'
 import AppSettings from './pages/account/AppSettings'
+import ActiveCampaigns from './pages/campaigns/ActiveCampaigns'
+import Deliverables from './pages/campaigns/Deliverables'
+import BrandContacts from './pages/campaigns/BrandContacts'
 import BookingInbox from './pages/notifications/BookingInbox'
 import SystemUpdates from './pages/notifications/SystemUpdates'
 import PublicCard from './pages/card/PublicCard'
@@ -72,6 +75,9 @@ const PAGE_COMPONENTS = {
   'help-guides': HelpGuideTab,
   'brand-kit': BrandKit,
   'app-settings': AppSettings,
+  'active-campaigns': ActiveCampaigns,
+  'deliverables': Deliverables,
+  'brand-contacts': BrandContacts,
   bookings: BookingInbox,
   'system-updates': SystemUpdates,
   'admin-users': UserManagement,

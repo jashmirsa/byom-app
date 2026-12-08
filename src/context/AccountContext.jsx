@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { initialLinks } from '../data/mockData'
 import { createBlankBrandKit, DEFAULT_CARD_VISIBILITY } from '../lib/brandKit'
-import { DEFAULT_THEME_SETTINGS, applyThemeSettings } from '../lib/themeSettings'
+import { DEFAULT_THEME_SETTINGS, applyThemeSettings, THEME_PRESETS } from '../lib/themeSettings'
 import { supabase } from '../lib/supabase'
 import { errorMessage } from '../lib/persistRows'
 import { isDataUrl, logError, newId, uploadIfDataUrl } from '../lib/sync'
@@ -22,6 +22,14 @@ export const ACCOUNT_TYPES = {
   INFLUENCER: 'influencer',
 }
 
+// Get theme preset ID based on account type. Influencers get creator-focused themes by default.
+function getDefaultThemeForAccountType(accountType) {
+  if (accountType === ACCOUNT_TYPES.INFLUENCER) {
+    return 'creator-rose'
+  }
+  return 'obsidian'
+}
+
 // Signed-out fallback so public pages and the theme still resolve.
 const SIGNED_OUT_ACCOUNT = {
   accountType: ACCOUNT_TYPES.DJ,
@@ -37,7 +45,12 @@ export function AccountProvider({ children }) {
   const account = currentUser
     ? { ...currentUser, cardVisibility: { ...DEFAULT_CARD_VISIBILITY, ...currentUser.cardVisibility } }
     : SIGNED_OUT_ACCOUNT
-  const themeSettings = account.themeSettings
+  
+  // For influencers, apply creator theme if they haven't customized it
+  let themeSettings = account.themeSettings
+  if (account.accountType === ACCOUNT_TYPES.INFLUENCER && themeSettings.preset === 'obsidian') {
+    themeSettings = { ...themeSettings, preset: 'creator-rose' }
+  }
 
   useEffect(() => {
     applyThemeSettings(themeSettings)
@@ -50,9 +63,17 @@ export function AccountProvider({ children }) {
     [currentUser, updateUser],
   )
 
+  // Account type is locked after registration and cannot be changed via regular user workflow.
+  // This function is only used in admin context for testing purposes.
   const setAccountType = useCallback(
-    (accountType) => updateCurrent({ accountType }),
-    [updateCurrent],
+    (accountType) => {
+      // No-op for regular users. Only admin can change account type.
+      // This prevents accidental or intentional role-switching after account creation.
+      if (currentUser?.role === 'admin') {
+        updateCurrent({ accountType })
+      }
+    },
+    [updateCurrent, currentUser],
   )
 
   // Uploads any new images first, so only public URLs ever reach the database. Resolves with { ok, error }.

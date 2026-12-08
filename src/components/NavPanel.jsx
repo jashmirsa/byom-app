@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { useDjPlugin } from '../context/DjPluginContext'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
 import { useNotifications } from '../context/NotificationsContext'
+import { useToast } from '../context/ToastContext'
 import { WORKSPACES, getDefaultNavigationOrder, getVisiblePages, resolveNavigationSections } from '../data/navigation'
 import AdminSidebarMenu from './AdminSidebarMenu'
 
@@ -19,6 +20,7 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
   const { pluginStatus } = useDjPlugin()
   const { sections, sidebarSections, resolvePath, saveLayout } = useNavigationOrder()
   const { unreadCount, pulseKey } = useNotifications()
+  const { notify } = useToast()
   const { pathname } = useLocation()
   const activeSectionId = resolvePath(pathname).section?.id ?? null
   const [openSectionIds, setOpenSectionIds] = useState(() => (activeSectionId ? [activeSectionId] : []))
@@ -27,9 +29,12 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
   // Draft holds the full resolved menu (hidden items and admin folder included) so saving never drops them.
   const [isReordering, setIsReordering] = useState(false)
   const [draft, setDraft] = useState(null)
-  const navSections = sidebarSections.filter((section) => !section.adminOnly)
+  
+  // Filter sections based on account type (DJ vs Influencer)
+  const filteredSections = sidebarSections.filter((section) => !section.adminOnly && (!section.djOnly && !section.influencerOnly || (isDJ && section.djOnly) || (!isDJ && section.influencerOnly)))
+  
   const reorderSections = (draft ?? sections)
-    .filter((section) => !section.adminOnly && !section.hidden)
+    .filter((section) => !section.adminOnly && !section.hidden && (!section.djOnly && !section.influencerOnly || (isDJ && section.djOnly) || (!isDJ && section.influencerOnly)))
     .map((section) => ({ ...section, pages: section.pages.filter((page) => !page.hidden && !page.userHidden) }))
 
   const startReordering = () => {
@@ -123,7 +128,7 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
     <nav aria-label="Main navigation" className="px-3 py-4">
       {header}
       <ul className="space-y-1">
-        {navSections.map((section) => {
+        {filteredSections.map((section) => {
           const Icon = section.icon
           const isActive = section.id === activeSectionId
           const isOpen = openSectionIds.includes(section.id) && !collapsed

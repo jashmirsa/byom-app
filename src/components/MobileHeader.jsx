@@ -4,12 +4,12 @@ import { useAccount } from '../context/AccountContext'
 import { useAdmin } from '../context/AdminContext'
 import { useAuth } from '../context/AuthContext'
 import { WORKSPACES } from '../data/navigation'
-import { ACCOUNT_OPTIONS } from './TopBar'
+import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 import BrandLogo from './BrandLogo'
 import ProfileMenu from './ProfileMenu'
 
 export default function MobileHeader() {
-  const { accountType, setAccountType, brandKit } = useAccount()
+  const { accountType, brandKit } = useAccount()
   const { adminCard } = useAdmin()
   const { activeWorkspace } = useAuth()
   const isAdminWorkspace = activeWorkspace === WORKSPACES.ADMIN
@@ -29,27 +29,9 @@ export default function MobileHeader() {
             ADMIN
           </span>
         ) : (
-          <div className="flex rounded-full border border-white/10 bg-white/[0.03] p-0.5" role="group" aria-label="Account type">
-            {ACCOUNT_OPTIONS.map((option) => {
-              const Icon = option.icon
-              const isActive = accountType === option.value
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={isActive}
-                  aria-label={option.label}
-                  onClick={() => setAccountType(option.value)}
-                  className={`flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition ${
-                    isActive ? 'bg-white text-zinc-950' : 'text-zinc-400'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                  <span className="hidden whitespace-nowrap min-[380px]:inline">{option.label}</span>
-                </button>
-              )
-            })}
-          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium tracking-wide text-zinc-300">
+            Type: <span className="text-white">{ACCOUNT_TYPE_LABELS[accountType]}</span>
+          </span>
         )}
 
         <ProfileMenu placement="down" align="right" triggerLabel="Open profile menu" triggerClassName="flex h-11 w-11 shrink-0 items-center justify-center rounded-full">

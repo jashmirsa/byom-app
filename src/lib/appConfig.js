@@ -34,6 +34,8 @@ export const ACCENT_PRESETS = [
   { label: 'Amber', value: '#fcd34d' },
   { label: 'Rose', value: '#fda4af' },
   { label: 'White', value: '#ffffff' },
+  { label: 'Rose Gold (Influencer)', value: '#d9778d' },
+  { label: 'Electric Violet (Influencer)', value: '#a78bfa' },
 ]
 
 // Each toggle controls one or more page IDs from src/data/navigation.js.

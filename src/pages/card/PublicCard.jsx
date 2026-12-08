@@ -24,14 +24,34 @@ const EMPTY_FORM = {
   message: '',
 }
 
-function validateInquiry(form) {
+const EMPTY_INFLUENCER_FORM = {
+  brandName: '',
+  email: '',
+  phone: '',
+  campaignType: '',
+  deliverables: '',
+  campaignTimeline: '',
+  budget: '',
+  currency: 'ZAR',
+  message: '',
+}
+
+function validateInquiry(form, isDJ) {
   const errors = {}
-  if (!form.clientName.trim()) errors.clientName = 'Enter your name.'
-  if (!isValidEmail(form.email.trim())) errors.email = 'Enter a valid email.'
-  if (!form.eventName.trim()) errors.eventName = 'Enter an event or campaign name.'
-  if (!form.venue.trim()) errors.venue = 'Enter the venue.'
-  if (!form.city.trim()) errors.city = 'Enter the city.'
-  if (!form.eventDate) errors.eventDate = 'Choose a date.'
+  if (isDJ) {
+    if (!form.clientName.trim()) errors.clientName = 'Enter your name.'
+    if (!isValidEmail(form.email.trim())) errors.email = 'Enter a valid email.'
+    if (!form.eventName.trim()) errors.eventName = 'Enter an event or campaign name.'
+    if (!form.venue.trim()) errors.venue = 'Enter the venue.'
+    if (!form.city.trim()) errors.city = 'Enter the city.'
+    if (!form.eventDate) errors.eventDate = 'Choose a date.'
+  } else {
+    if (!form.brandName.trim()) errors.brandName = 'Enter brand or agency name.'
+    if (!isValidEmail(form.email.trim())) errors.email = 'Enter a valid email.'
+    if (!form.campaignType.trim()) errors.campaignType = 'Enter campaign type.'
+    if (!form.deliverables.trim()) errors.deliverables = 'Describe needed deliverables.'
+    if (!form.campaignTimeline.trim()) errors.campaignTimeline = 'Enter campaign timeline.'
+  }
   return errors
 }
 
@@ -46,8 +66,9 @@ function CardMessage({ title, body }) {
   )
 }
 
-function InquiryForm({ brandKit, recipientEmail, ownerId, onSubmitted }) {
-  const [form, setForm] = useState({ ...EMPTY_FORM, currency: brandKit.defaultCurrency || 'ZAR' })
+function InquiryForm({ brandKit, recipientEmail, ownerId, isDJ, onSubmitted }) {
+  const initialForm = isDJ ? EMPTY_FORM : EMPTY_INFLUENCER_FORM
+  const [form, setForm] = useState({ ...initialForm, currency: brandKit.defaultCurrency || 'ZAR' })
   const [errors, setErrors] = useState({})
   const [sending, setSending] = useState(false)
 
@@ -55,7 +76,7 @@ function InquiryForm({ brandKit, recipientEmail, ownerId, onSubmitted }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    const nextErrors = validateInquiry(form)
+    const nextErrors = validateInquiry(form, isDJ)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
@@ -74,15 +95,38 @@ function InquiryForm({ brandKit, recipientEmail, ownerId, onSubmitted }) {
     onSubmitted(outcome)
   }
 
+  if (isDJ) {
+    return (
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 md:grid-cols-2" noValidate>
+        <TextField label="Name" value={form.clientName} onChange={set('clientName')} error={errors.clientName} />
+        <TextField label="Email" type="email" value={form.email} onChange={set('email')} error={errors.email} />
+        <TextField label="Phone" value={form.phone} onChange={set('phone')} />
+        <TextField label="Event / campaign name" value={form.eventName} onChange={set('eventName')} error={errors.eventName} />
+        <TextField label="Venue" value={form.venue} onChange={set('venue')} error={errors.venue} />
+        <TextField label="City" value={form.city} onChange={set('city')} error={errors.city} />
+        <TextField label="Event date" type="date" value={form.eventDate} onChange={set('eventDate')} error={errors.eventDate} />
+        <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-3">
+          <TextField label="Budget / offer" type="number" value={form.budget} onChange={set('budget')} />
+          <TextField label="Currency" value={form.currency} onChange={set('currency')} options={CURRENCIES} />
+        </div>
+        <TextField label="Message" value={form.message} onChange={set('message')} rows={4} wide />
+        <div className="flex md:col-span-2 sm:justify-end">
+          <button type="submit" disabled={sending} className={`${BUTTON_PRIMARY} w-full sm:w-auto`}>
+            {sending ? 'Sending...' : `Book ${brandKit.displayName}`}
+          </button>
+        </div>
+      </form>
+    )
+  }
+
   return (
     <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 md:grid-cols-2" noValidate>
-      <TextField label="Name" value={form.clientName} onChange={set('clientName')} error={errors.clientName} />
+      <TextField label="Brand / Agency name" value={form.brandName} onChange={set('brandName')} error={errors.brandName} />
       <TextField label="Email" type="email" value={form.email} onChange={set('email')} error={errors.email} />
       <TextField label="Phone" value={form.phone} onChange={set('phone')} />
-      <TextField label="Event / campaign name" value={form.eventName} onChange={set('eventName')} error={errors.eventName} />
-      <TextField label="Venue" value={form.venue} onChange={set('venue')} error={errors.venue} />
-      <TextField label="City" value={form.city} onChange={set('city')} error={errors.city} />
-      <TextField label="Event date" type="date" value={form.eventDate} onChange={set('eventDate')} error={errors.eventDate} />
+      <TextField label="Campaign type" value={form.campaignType} onChange={set('campaignType')} placeholder="e.g. Instagram Reel, TikTok Series, Brand Ambassador" error={errors.campaignType} />
+      <TextField label="Deliverables needed" value={form.deliverables} onChange={set('deliverables')} placeholder="e.g. 3 Reels, 2 Stories, 1 Bio link" error={errors.deliverables} />
+      <TextField label="Campaign timeline" value={form.campaignTimeline} onChange={set('campaignTimeline')} placeholder="e.g. 2 weeks, 1 month" error={errors.campaignTimeline} />
       <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-3">
         <TextField label="Budget / offer" type="number" value={form.budget} onChange={set('budget')} />
         <TextField label="Currency" value={form.currency} onChange={set('currency')} options={CURRENCIES} />
@@ -156,6 +200,7 @@ export default function PublicCard() {
 
   const media = useCardMedia(ownerId)
   const owner = isOfficial ? toAdminCardOwner(adminCard) : fetchedOwner
+  const isDJ = !owner || owner.accountType === 'dj'
 
   if (!isOfficial && !lookedUp) return <div className="min-h-screen bg-[var(--app-bg)]" />
   if (!owner) {
@@ -206,7 +251,7 @@ export default function PublicCard() {
 
         {cardVisibility.bookingForm && (
           <section className="glass rounded-3xl p-6 md:p-8">
-            <h2 className="mb-5 font-display text-lg font-semibold text-white">Booking enquiry</h2>
+            <h2 className="mb-5 font-display text-lg font-semibold text-white">{isDJ ? 'Booking enquiry' : 'Campaign enquiry'}</h2>
             {outcome ? (
               <Confirmation outcome={outcome} brandKit={brandKit} recipientEmail={recipientEmail} onReset={handleReset} />
             ) : (
@@ -215,6 +260,7 @@ export default function PublicCard() {
                 brandKit={brandKit}
                 recipientEmail={recipientEmail}
                 ownerId={ownerId}
+                isDJ={isDJ}
                 onSubmitted={setOutcome}
               />
             )}

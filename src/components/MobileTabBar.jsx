@@ -78,7 +78,14 @@ export default function MobileTabBar({ isAdminWorkspace, isAdmin, switchLabel, o
   const close = () => setOpenSheet(null)
   const toggle = (key) => setOpenSheet((current) => (current === key ? null : key))
   const activeSectionId = resolvePath(pathname).section?.id
-  const visibleSections = sections.filter((section) => !section.djOnly || isDJ)
+  
+  // Filter sections based on account type (DJ vs Influencer) and visibility
+  const isInfluencer = !isDJ
+  const visibleSections = sections.filter(
+    (section) => 
+      !section.adminOnly && 
+      (!section.djOnly && !section.influencerOnly || (isDJ && section.djOnly) || (isInfluencer && section.influencerOnly))
+  )
 
   const tabSection = TAB_SECTION_IDS.includes(openSheet)
     ? visibleSections.find((section) => section.id === openSheet)
