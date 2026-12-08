@@ -1,0 +1,360 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Unbounded", ui-sans-serif, system-ui, sans-serif;
+
+  --color-obsidian-950: #060709;
+  --color-obsidian-900: #0b0c0f;
+  --color-midnight-950: #030819;
+
+  /* Custom animation durations */
+  --duration-spin-slow: 8s;
+
+  /* Global accent, driven by AppConfigContext (admin App Studio). */
+  --color-accent: var(--byom-accent);
+  --animate-badge-pop: badge-pop 0.6s ease-out;
+}
+
+/* Theme defaults. applyThemeSettings() in lib/themeSettings.js overwrites these at runtime. */
+:root {
+  color-scheme: dark;
+  --app-bg: #060709;
+  --glass-fill: rgb(255 255 255 / 0.03);
+  --glass-edge: rgb(255 255 255 / 0.10);
+  --glass-glow: transparent;
+  --glass-blur: 24px;
+  --byom-accent: #67e8f9;
+  --byom-accent-rgb: 103 232 249;
+}
+
+@keyframes badge-pop {
+  0% {
+    transform: scale(0.55);
+  }
+  55% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+::selection {
+  background-color: rgb(var(--byom-accent-rgb) / 0.3);
+}
+
+/* Dark smoked glass: fill, blur and border all come from the theme variables */
+@utility glass {
+  border: 1px solid var(--glass-edge);
+  background-color: var(--glass-fill);
+  backdrop-filter: blur(var(--glass-blur));
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.04), 0 0 24px -6px var(--glass-glow);
+}
+
+@utility glass-glow {
+  box-shadow: 0 0 24px -6px var(--glass-glow), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+html[data-density='compact'] main {
+  zoom: 0.92;
+}
+
+/* Native select popups inherit the dark theme instead of the browser's white default. */
+select option,
+select optgroup {
+  background-color: #0d0f14;
+  color: #f4f4f5;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    background-color: var(--app-bg);
+    @apply font-sans text-zinc-400 antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+}
+
+.revenue-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.revenue-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  animation: shimmer 2.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .revenue-shimmer::after {
+    animation: none;
+  }
+}
+
+/* iOS-native feel on phones: no rubber-band at the document edge, momentum scrolling, no Safari zoom on focus, 44px touch targets. */
+@media (max-width: 767px) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  .overflow-x-auto,
+  .overflow-y-auto {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+
+  button {
+    min-height: 2.75rem;
+  }
+}
+
+/* ========== NEW ANIMATIONS ========== */
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeUpStagger {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes holographicSheen {
+  0% {
+    background-position: 200% 200%;
+  }
+  50% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 200% 200%;
+  }
+}
+
+@keyframes heroChromeDrift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.hero-chrome-ribbon {
+  animation: heroChromeDrift 10s ease-in-out infinite;
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes barGrowUp {
+  from {
+    height: 0%;
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes progressFill {
+  from {
+    width: 0%;
+  }
+  to {
+    width: var(--fill-percent);
+  }
+}
+
+@keyframes lightSweep {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes gigRowFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes statusPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@layer utilities {
+  .animate-fade-up {
+    animation: fadeUp 0.6s ease-out;
+  }
+
+  .animate-holographic-sheen {
+    animation: holographicSheen 8s ease-in-out infinite;
+  }
+
+  .animate-spin-slow {
+    animation: spinSlow var(--duration-spin-slow) linear infinite;
+  }
+
+  .animate-bar-grow {
+    animation: barGrowUp 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+
+  .animate-progress-fill {
+    animation: progressFill 1.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+  }
+
+  .animate-light-sweep {
+    animation: lightSweep 2.5s ease-in-out infinite;
+  }
+
+  .animate-gig-row {
+    animation: gigRowFadeUp 0.5s ease-out forwards;
+  }
+
+  .animate-status-pulse {
+    animation: statusPulse 2s ease-in-out infinite;
+  }
+
+  /* Stagger animation delays */
+  .animation-delay-0 {
+    animation-delay: 0ms;
+  }
+
+  .animation-delay-50 {
+    animation-delay: 50ms;
+  }
+
+  .animation-delay-100 {
+    animation-delay: 100ms;
+  }
+
+  .animation-delay-150 {
+    animation-delay: 150ms;
+  }
+
+  .animation-delay-200 {
+    animation-delay: 200ms;
+  }
+
+  .animation-delay-250 {
+    animation-delay: 250ms;
+  }
+
+  .animation-delay-300 {
+    animation-delay: 300ms;
+  }
+
+  .animation-delay-350 {
+    animation-delay: 350ms;
+  }
+
+  .animation-delay-400 {
+    animation-delay: 400ms;
+  }
+
+  .animation-delay-450 {
+    animation-delay: 450ms;
+  }
+
+  .animation-delay-500 {
+    animation-delay: 500ms;
+  }
+
+  .animation-delay-600 {
+    animation-delay: 600ms;
+  }
+
+  .animation-delay-700 {
+    animation-delay: 700ms;
+  }
+
+  .animation-delay-800 {
+    animation-delay: 800ms;
+  }
+
+  .animation-delay-900 {
+    animation-delay: 900ms;
+  }
+
+  .animation-delay-1000 {
+    animation-delay: 1000ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-chrome-ribbon,
+  .animate-fade-up,
+  .animate-holographic-sheen,
+  .animate-spin-slow,
+  .animate-bar-grow,
+  .animate-progress-fill,
+  .animate-light-sweep,
+  .animate-gig-row,
+  .animate-status-pulse {
+    animation: none !important;
+  }
+}
+

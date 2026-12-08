@@ -1,0 +1,59 @@
+import { CalendarDays, MapPin } from 'lucide-react'
+import { formatGigDate, formatGigFee } from '../lib/bookings'
+import GigInvoiceAction from './GigInvoiceAction'
+
+const STATUS_TONES = {
+  Confirmed: 'border-emerald-300/30 bg-emerald-300/10 text-emerald-200',
+  Pending: 'border-amber-200/30 bg-amber-200/10 text-amber-100',
+  'Deposit Paid': 'border-accent/30 bg-accent/10 text-accent',
+}
+
+export default function GigCard({ gig, onOpen, className = '' }) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(gig.id)}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onOpen(gig.id)
+        }
+      }}
+      className={`glass group flex w-full cursor-pointer flex-col gap-3 rounded-2xl p-4 text-left transition hover:bg-white/15 ${className}`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-accent uppercase">
+          <CalendarDays className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          {formatGigDate(gig.date)}
+        </span>
+        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${STATUS_TONES[gig.status] ?? ''}`}>
+          {gig.status}
+        </span>
+      </div>
+      <div className="flex min-w-0 items-center gap-3">
+        {gig.flyerUrl && (
+          <img
+            src={gig.flyerUrl}
+            alt=""
+            loading="lazy"
+            className="h-14 w-14 shrink-0 rounded-xl border border-white/15 object-cover"
+          />
+        )}
+        <div className="min-w-0">
+          <p className="truncate font-display text-sm font-semibold text-white">{gig.eventName}</p>
+          <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-zinc-300">
+            <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            {gig.venue}, {gig.city}
+          </p>
+        </div>
+      </div>
+      <div className="mt-auto flex items-center justify-between text-xs text-zinc-300">
+        <span>{gig.time || 'Time TBC'}</span>
+        <span className="font-display font-semibold text-white">{formatGigFee(gig)}</span>
+      </div>
+      <GigInvoiceAction gig={gig} className="w-full justify-center" />
+    </div>
+  )
+}

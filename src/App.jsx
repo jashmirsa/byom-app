@@ -1,0 +1,135 @@
+﻿import { Navigate, Route, Routes } from 'react-router-dom'
+import AppShell from './components/AppShell'
+import DjOnlyGate from './components/DjOnlyGate'
+import { DEFAULT_PATH, SECTIONS } from './data/navigation'
+import PlaceholderPage from './pages/PlaceholderPage'
+import NotFound from './pages/NotFound'
+import Home from './pages/overview/Home'
+import MyCardSnapshot from './pages/overview/MyCardSnapshot'
+import QuickActions from './pages/overview/QuickActions'
+import ImportantLinks from './pages/overview/ImportantLinks'
+import MyGigs from './pages/booking/MyGigs'
+import AddGig from './pages/booking/AddGig'
+import VenuesDatabase from './pages/booking/VenuesDatabase'
+import GigGuide from './pages/booking/GigGuide'
+import DjPrep from './pages/dj/DjPrep'
+import CreateInvoice from './pages/invoices/CreateInvoice'
+import MyInvoices from './pages/invoices/MyInvoices'
+import InvoiceTemplates from './pages/invoices/InvoiceTemplates'
+import InvoiceDetails from './pages/invoices/InvoiceDetails'
+import PressKit from './pages/media/PressKit'
+import UploadPress from './pages/media/UploadPress'
+import UploadMixes from './pages/media/UploadMixes'
+import RateCard from './pages/media/RateCard'
+import FindVenues from './pages/networking/FindVenues'
+import SocialTools from './pages/networking/SocialTools'
+import VerifiedBrands from './pages/networking/VerifiedBrands'
+import DraftPitch from './pages/networking/DraftPitch'
+import MyCard from './pages/account/MyCard'
+import BrandKit from './pages/account/BrandKit'
+import AppSettings from './pages/account/AppSettings'
+import BookingInbox from './pages/notifications/BookingInbox'
+import SystemUpdates from './pages/notifications/SystemUpdates'
+import PublicCard from './pages/card/PublicCard'
+import Login from './pages/auth/Login'
+import SignUp from './pages/auth/SignUp'
+import UserManagement from './pages/admin/UserManagement'
+import CreateUser from './pages/admin/CreateUser'
+import Broadcast from './pages/admin/Broadcast'
+import AppStudio from './pages/admin/AppStudio'
+import AdminHome from './pages/admin/AdminHome'
+import AdminProfile from './pages/admin/AdminProfile'
+import MenuManager from './pages/admin/MenuManager'
+import CustomPageView from './pages/custom/CustomPageView'
+import FeatureGate from './components/FeatureGate'
+import HelpGuideTab from './pages/help/HelpGuideTab'
+import RequireAuth from './components/RequireAuth'
+import { AdminOnly, PersonalOnly } from './components/AdminOnly'
+
+const PAGE_COMPONENTS = {
+  home: Home,
+  'card-snapshot': MyCardSnapshot,
+  'quick-actions': QuickActions,
+  'important-links': ImportantLinks,
+  'my-gigs': MyGigs,
+  'add-gig': AddGig,
+  'venues-db': VenuesDatabase,
+  'gig-guide': GigGuide,
+  'dj-prep': DjPrep,
+  'my-invoices': MyInvoices,
+  'create-invoice': CreateInvoice,
+  'invoice-templates': InvoiceTemplates,
+  'invoice-details': InvoiceDetails,
+  'press-kit': PressKit,
+  'upload-press': UploadPress,
+  'upload-mixes': UploadMixes,
+  'rate-card': RateCard,
+  'find-venues': FindVenues,
+  'social-tools': SocialTools,
+  'find-brands': VerifiedBrands,
+  'draft-pitch': DraftPitch,
+  'my-card': MyCard,
+  'help-guides': HelpGuideTab,
+  'brand-kit': BrandKit,
+  'app-settings': AppSettings,
+  bookings: BookingInbox,
+  'system-updates': SystemUpdates,
+  'admin-users': UserManagement,
+  'admin-create': CreateUser,
+  'admin-broadcast': Broadcast,
+  'admin-studio': AppStudio,
+  'admin-home': AdminHome,
+  'admin-profile': AdminProfile,
+  'admin-menu': MenuManager,
+  'admin-brands': VerifiedBrands,
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<SignUp />} />
+      <Route path="/card/:username" element={<PublicCard />} />
+      <Route
+        element={
+          <RequireAuth>
+            <AppShell />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Navigate to={DEFAULT_PATH} replace />} />
+        <Route path="/admin/card" element={<Navigate to="/admin/profile" replace />} />
+        {SECTIONS.flatMap((section) =>
+          section.pages.map((page) => {
+            const Component = PAGE_COMPONENTS[page.id]
+            const element = Component ? (
+              <Component />
+            ) : (
+              <PlaceholderPage section={section} page={page} />
+            )
+            return (
+              <Route
+                key={page.path}
+                path={page.path}
+                element={
+                  <DjOnlyGate page={page}>
+                    {section.adminOnly ? (
+                      <AdminOnly>{element}</AdminOnly>
+                    ) : (
+                      <PersonalOnly>
+                        <FeatureGate pageId={page.id}>{element}</FeatureGate>
+                      </PersonalOnly>
+                    )}
+                  </DjOnlyGate>
+                }
+              />
+            )
+          }),
+        )}
+        <Route path="/custom/:slug" element={<AdminOnly><CustomPageView /></AdminOnly>} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  )
+}
+

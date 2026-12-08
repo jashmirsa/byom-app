@@ -1,0 +1,321 @@
+import { useState } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
+import { ChevronDown, ChevronUp, GripVertical, Lock } from 'lucide-react'
+import { useAccount } from '../context/AccountContext'
+import { useAuth } from '../context/AuthContext'
+import { useDjPlugin } from '../context/DjPluginContext'
+import { useNavigationOrder } from '../context/NavigationOrderContext'
+import { useNotifications } from '../context/NotificationsContext'
+import { WORKSPACES, getDefaultNavigationOrder, getVisiblePages, resolveNavigationSections } from '../data/navigation'
+import AdminSidebarMenu from './AdminSidebarMenu'
+
+const LOCKED_MESSAGE = 'Feature locked — unlock via Admin'
+const MENU_BUTTON = 'rounded-md px-2 py-1 text-[11px] font-medium text-zinc-400 transition hover:bg-white/[0.06] hover:text-zinc-100'
+const DRAG_MIME = 'text/plain'
+
+export default function NavPanel({ collapsed = false, onNavigate }) {
+  const { isDJ } = useAccount()
+  const { activeWorkspace, isAdmin } = useAuth()
+  const { pluginStatus } = useDjPlugin()
+  const { sections, sidebarSections, resolvePath, saveLayout } = useNavigationOrder()
+  const { unreadCount, pulseKey } = useNotifications()
+  const { pathname } = useLocation()
+  const activeSectionId = resolvePath(pathname).section?.id ?? null
+  const [openSectionIds, setOpenSectionIds] = useState(() => (activeSectionId ? [activeSectionId] : []))
+  const [trackedSectionId, setTrackedSectionId] = useState(activeSectionId)
+
+  // Draft holds the full resolved menu (hidden items and admin folder included) so saving never drops them.
+  const [isReordering, setIsReordering] = useState(false)
+  const [draft, setDraft] = useState(null)
+  const navSections = sidebarSections.filter((section) => !section.adminOnly)
+  const reorderSections = (draft ?? sections)
+    .filter((section) => !section.adminOnly && !section.hidden)
+    .map((section) => ({ ...section, pages: section.pages.filter((page) => !page.hidden && !page.userHidden) }))
+
+  const startReordering = () => {
+    setDraft(sections)
+    setIsReordering(true)
+  }
+
+  const cancelReordering = () => {
+    setIsReordering(false)
+    setDraft(null)
+  }
+
+  const saveOrder = async () => {
+    if (await saveLayout(draft, 'Sidebar order saved for all users')) cancelReordering()
+  }
+
+  // Restores default folder and page order for everyone. Names and visibility are kept.
+  const resetOrder = async () => {
+    const defaults = resolveNavigationSections(getDefaultNavigationOrder())
+    const currentSections = new Map(sections.map((section) => [section.id, section]))
+    const currentPages = new Map(sections.flatMap((section) => section.pages).map((page) => [page.id, page]))
+    const reset = defaults.map((section) => ({
+      ...currentSections.get(section.id),
+      pages: section.pages.map((page) => currentPages.get(page.id)),
+    }))
+    cancelReordering()
+    await saveLayout(reset, 'Default menu order restored for all users')
+  }
+
+  const moveSection = (fromId, toId) => setDraft((list) => moveById(list, fromId, toId))
+
+  const movePage = (sectionId, fromId, toId) =>
+    setDraft((list) => list.map((section) => (section.id === sectionId ? { ...section, pages: moveById(section.pages, fromId, toId) } : section)))
+
+  const isPageLocked = (page) => Boolean(page.requiresPlugin) && !pluginStatus?.[page.requiresPlugin]
+  const isSectionLocked = (section) => {
+    const gated = section.pages.filter((page) => page.requiresPlugin)
+    return gated.length > 0 && gated.every(isPageLocked)
+  }
+
+  // Open the matching section when navigation moves into a different one.
+  if (activeSectionId !== trackedSectionId) {
+    setTrackedSectionId(activeSectionId)
+    if (activeSectionId) {
+      setOpenSectionIds((current) => (current.includes(activeSectionId) ? current : [...current, activeSectionId]))
+    }
+  }
+
+  const toggleSection = (section) => {
+    setOpenSectionIds((current) =>
+      current.includes(section.id) ? current.filter((id) => id !== section.id) : [...current, section.id],
+    )
+  }
+
+  if (activeWorkspace === WORKSPACES.ADMIN) {
+    return <AdminSidebarMenu collapsed={collapsed} onNavigate={onNavigate} />
+  }
+
+  const header = collapsed || !isAdmin ? null : (
+    <div className="mb-2 flex items-center justify-between gap-1 px-1">
+      {isReordering ? (
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={saveOrder} className={`${MENU_BUTTON} text-accent hover:bg-accent/10 hover:text-accent`}>
+            Save Order
+          </button>
+          <button type="button" onClick={cancelReordering} className={MENU_BUTTON}>
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button type="button" onClick={startReordering} className={MENU_BUTTON}>
+          Reorder Menu
+        </button>
+      )}
+      <button type="button" onClick={resetOrder} className={MENU_BUTTON}>
+        Reset order
+      </button>
+    </div>
+  )
+
+  if (isReordering) {
+    return (
+      <nav aria-label="Main navigation" className="px-3 py-4">
+        {header}
+        <ReorderList sections={reorderSections} onMoveSection={moveSection} onMovePage={movePage} />
+      </nav>
+    )
+  }
+
+  return (
+    <nav aria-label="Main navigation" className="px-3 py-4">
+      {header}
+      <ul className="space-y-1">
+        {navSections.map((section) => {
+          const Icon = section.icon
+          const isActive = section.id === activeSectionId
+          const isOpen = openSectionIds.includes(section.id) && !collapsed
+          const pages = getVisiblePages(section, isDJ)
+          const sectionLocked = isSectionLocked(section)
+
+          return (
+            <li key={section.id}>
+              <button
+                type="button"
+                onClick={() => toggleSection(section)}
+                aria-expanded={isOpen}
+                aria-label={collapsed ? section.label : undefined}
+                title={collapsed ? section.label : undefined}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-white/[0.06] hover:text-white ${
+                  collapsed ? 'justify-center' : ''
+                } ${sectionLocked ? 'opacity-45 text-zinc-500' : ''} ${
+                  !sectionLocked && isActive ? 'bg-white/[0.06] text-white' : !sectionLocked ? 'text-zinc-400' : ''
+                }`}
+              >
+                {collapsed && <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />}
+                {!collapsed && (
+                  <>
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{section.label}</span>
+                    {section.id === 'notifications' && unreadCount > 0 && (
+                      <span
+                        key={pulseKey}
+                        className="flex h-5 min-w-5 animate-badge-pop items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-zinc-950"
+                        aria-label={`${unreadCount} unread`}
+                      >
+                        {unreadCount}
+                      </span>
+                    )}
+                    {sectionLocked && (
+                      <>
+                        <Lock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <span className="rounded border border-white/10 px-1 text-[9px] tracking-wide uppercase">Locked</span>
+                      </>
+                    )}
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </>
+                )}
+              </button>
+
+              {isOpen && (
+                <ul className="mt-1 mb-2 ml-[22px] space-y-0.5 border-l border-white/10 pl-3">
+                  {pages.map((page) => {
+                    if (isPageLocked(page)) {
+                      return (
+                        <li key={page.id}>
+                          <button
+                            type="button"
+                            aria-disabled="true"
+                            onClick={() => notify(LOCKED_MESSAGE, 'info')}
+                            className="flex w-full cursor-not-allowed items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs leading-snug text-zinc-500 opacity-45"
+                          >
+                            <Lock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span className="min-w-0 flex-1 truncate">{page.label}</span>
+                            <span className="rounded border border-white/10 px-1 text-[9px] tracking-wide uppercase">Locked</span>
+                          </button>
+                        </li>
+                      )
+                    }
+
+                    return (
+                      <li key={page.id}>
+                        <NavLink
+                          to={page.path}
+                          onClick={onNavigate}
+                          className={({ isActive: pageActive }) => {
+                            const highlighted = pageActive || Boolean(page.activePaths?.includes(pathname))
+                            return `block rounded-lg px-2.5 py-1.5 text-xs leading-snug transition ${
+                              highlighted ? 'bg-white/10 text-accent' : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+                            }`
+                          }}
+                        >
+                          {page.label}
+                        </NavLink>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}
+
+function setDragPayload(event, payload) {
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData(DRAG_MIME, payload)
+}
+
+function readDragPayload(event) {
+  return event.dataTransfer.getData(DRAG_MIME)
+}
+
+// Moves the item with fromId to the index of toId. Works on the full list, so hidden entries keep their place.
+function moveById(items, fromId, toId) {
+  const from = items.findIndex((item) => item.id === fromId)
+  const to = items.findIndex((item) => item.id === toId)
+  if (from < 0 || to < 0 || from === to) return items
+  const next = [...items]
+  const [moved] = next.splice(from, 1)
+  next.splice(to, 0, moved)
+  return next
+}
+
+function MoveButtons({ label, canMoveUp, canMoveDown, onMoveUp, onMoveDown }) {
+  const buttonClass =
+    'rounded p-0.5 text-zinc-400 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-30 disabled:hover:bg-transparent'
+  return (
+    <span className="flex shrink-0 items-center">
+      <button type="button" aria-label={`Move ${label} up`} title="Move up" disabled={!canMoveUp} onClick={onMoveUp} className={buttonClass}>
+        <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+      </button>
+      <button type="button" aria-label={`Move ${label} down`} title="Move down" disabled={!canMoveDown} onClick={onMoveDown} className={buttonClass}>
+        <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+      </button>
+    </span>
+  )
+}
+
+// Drag rows or use the arrows. Pages move only within their folder.
+function ReorderList({ sections, onMoveSection, onMovePage }) {
+  return (
+    <ul className="space-y-1">
+      {sections.map((section, sectionIndex) => (
+        <li
+          key={section.id}
+          draggable
+          onDragStart={(event) => setDragPayload(event, `section:${section.id}`)}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            const payload = readDragPayload(event)
+            if (!payload.startsWith('section:')) return
+            event.preventDefault()
+            onMoveSection(payload.slice('section:'.length), section.id)
+          }}
+          className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-2"
+        >
+          <div className="flex items-center gap-2 px-1 py-1">
+            <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-zinc-500" strokeWidth={1.75} aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-zinc-200">{section.label}</span>
+            <MoveButtons
+              label={section.label}
+              canMoveUp={sectionIndex > 0}
+              canMoveDown={sectionIndex < sections.length - 1}
+              onMoveUp={() => onMoveSection(section.id, sections[sectionIndex - 1].id)}
+              onMoveDown={() => onMoveSection(section.id, sections[sectionIndex + 1].id)}
+            />
+          </div>
+          <ul className="mt-1 space-y-0.5 pl-6">
+            {section.pages.map((page, pageIndex) => (
+              <li
+                key={page.id}
+                draggable
+                onDragStart={(event) => {
+                  event.stopPropagation()
+                  setDragPayload(event, `page:${section.id}:${page.id}`)
+                }}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  const [kind, sectionId, fromPageId] = readDragPayload(event).split(':')
+                  if (kind !== 'page' || sectionId !== section.id) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  onMovePage(section.id, fromPageId, page.id)
+                }}
+                className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"
+              >
+                <GripVertical className="h-3.5 w-3.5 shrink-0 cursor-grab text-zinc-500" strokeWidth={1.75} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-xs text-zinc-300">{page.label}</span>
+                <MoveButtons
+                  label={page.label}
+                  canMoveUp={pageIndex > 0}
+                  canMoveDown={pageIndex < section.pages.length - 1}
+                  onMoveUp={() => onMovePage(section.id, page.id, section.pages[pageIndex - 1].id)}
+                  onMoveDown={() => onMovePage(section.id, page.id, section.pages[pageIndex + 1].id)}
+                />
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  )
+}
