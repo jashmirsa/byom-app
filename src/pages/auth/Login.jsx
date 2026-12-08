@@ -68,6 +68,7 @@ export default function Login() {
             {error}
           </p>
         )}
+        {location.state?.passwordUpdated && <p role="status" className="text-sm text-zinc-300">Password updated. You can sign in now.</p>}
         <button type="submit" disabled={submitting} className={`${BUTTON_PRIMARY} w-full`}>
           {submitting ? 'Signing in...' : 'Sign in'}
         </button>

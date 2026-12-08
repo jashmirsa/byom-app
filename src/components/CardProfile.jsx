@@ -66,8 +66,8 @@ export default function CardProfile({ owner, upcomingCount, featuredMixes, roleL
           </div>
         )}
 
-        {(cardVisibility.socialLinks || cardVisibility.pressKit) && (
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
+            <Link to="/card/byom" className={BUTTON_GHOST}>What is BYOM?</Link>
             {cardVisibility.pressKit && brandKit.username && (
               <Link to={`/epk/${encodeURIComponent(brandKit.username)}`} className={BUTTON_GHOST}>
                 Press kit
@@ -86,8 +86,7 @@ export default function CardProfile({ owner, upcomingCount, featuredMixes, roleL
                   {field.label}
                 </a>
               ))}
-          </div>
-        )}
+        </div>
 
         {isDJ && cardVisibility.featuredMixes && featuredMixes.length > 0 && (
           <div className="flex flex-col gap-2">

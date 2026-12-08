@@ -12,6 +12,7 @@ import { toAdminCardOwner } from '../../lib/adminCard'
 import { sendBookingEmail } from '../../lib/bookingEmail'
 import { fetchCardOwner, fetchUpcomingGigCount, submitBookingEnquiry, useCardMedia } from '../../lib/publicCard'
 import { fetchPublicPressFolders } from '../../lib/pressFolders'
+import { useAuth } from '../../context/AuthContext'
 
 const EMPTY_FORM = {
   clientName: '',
@@ -165,6 +166,7 @@ function Confirmation({ outcome, brandKit, recipientEmail, onReset }) {
 export default function PublicCard() {
   const { username } = useParams()
   const { settings, adminCard } = useAdmin()
+  const { currentUser } = useAuth()
   const [outcome, setOutcome] = useState(null)
   const [formKey, setFormKey] = useState(0)
   const [lookup, setLookup] = useState({ slug: null, owner: null })
@@ -172,7 +174,7 @@ export default function PublicCard() {
   const [upcomingCount, setUpcomingCount] = useState(0)
 
   const slug = normalizeSlug(username)
-  const isOfficial = slug === adminCard.slug
+  const isOfficial = slug === 'byom' || slug === adminCard.slug
 
   // The official card comes from admin settings. Any other card is looked up by username.
   useEffect(() => {
@@ -216,7 +218,18 @@ export default function PublicCard() {
   }, [ownerId])
 
   const media = useCardMedia(ownerId)
-  const owner = isOfficial ? toAdminCardOwner(adminCard) : fetchedOwner
+  const owner = isOfficial
+    ? {
+        ...toAdminCardOwner(adminCard),
+        brandKit: {
+          ...toAdminCardOwner(adminCard).brandKit,
+          displayName: 'B.Y.O.M',
+          username: 'byom',
+          tagline: 'Be Your Own Manager · Artist & Creator Hub',
+          bio: 'B.Y.O.M (Be Your Own Manager) gives artists, DJs and creators the tools to manage their creative careers with confidence. Build a live Talent Card, organize bookings and campaigns, track invoices and revenue, and share a polished media kit with the people who book and support your work.',
+        },
+      }
+    : fetchedOwner
   const isDJ = !owner || owner.accountType === 'dj'
 
   if (!isOfficial && !lookedUp) return <div className="min-h-screen bg-[var(--app-bg)]" />
@@ -250,6 +263,22 @@ export default function PublicCard() {
           featuredMixes={featuredMixes}
           roleLabel={isOfficial ? 'Official' : undefined}
         />
+
+        {isOfficial && (
+          <section className="glass rounded-3xl p-6 md:p-8">
+            <p className="text-[10px] font-medium tracking-[0.2em] text-zinc-500 uppercase">Be Your Own Manager</p>
+            <h2 className="mt-3 font-display text-lg font-semibold text-white">A hub for the work behind your creative career.</h2>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">BYOM brings your bookings, campaigns, invoices, revenue, networking and press materials into one practical workspace. Your public Talent Card gives promoters, brands and collaborators one link to learn about your work and get in touch.</p>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {['Bookings & campaign planning', 'Invoices and revenue tracking', 'Press media and shareable Talent Cards'].map((item) => <div key={item} className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs text-zinc-300">{item}</div>)}
+            </div>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Link to="/signup" className={BUTTON_PRIMARY}>Create your BYOM account</Link>
+              {currentUser ? <Link to="/overview/home" className={BUTTON_GHOST}>Go to your dashboard</Link> : <Link to="/login" className={BUTTON_GHOST}>Sign in</Link>}
+              <Link to="/#features" className={BUTTON_GHOST}>Platform features</Link>
+            </div>
+          </section>
+        )}
 
         {!isOfficial && <CardDownloads owner={owner} media={media} />}
 

@@ -142,6 +142,24 @@ export function AuthProvider({ children }) {
     [hydrate],
   )
 
+  const requestPasswordReset = useCallback(async (email) => {
+    const address = normalizeEmail(email)
+    if (!address) return { ok: false, error: 'Enter your email address first.' }
+    const { error } = await supabase.auth.resetPasswordForEmail(address, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    })
+    if (error) return { ok: false, error: 'We could not send a reset link. Check the email and try again.' }
+    return { ok: true }
+  }, [])
+
+  const updatePassword = useCallback(async (password) => {
+    if ((password ?? '').length < MIN_PASSWORD_LENGTH) {
+      return { ok: false, error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` }
+    }
+    const { error } = await supabase.auth.updateUser({ password })
+    return error ? { ok: false, error: 'The password could not be updated. Please request a new reset link.' } : { ok: true }
+  }, [])
+
   const logout = useCallback(async () => {
     await supabase.auth.signOut()
     commitUsers([])
@@ -253,6 +271,8 @@ export function AuthProvider({ children }) {
       switchWorkspace,
       isVerified: Boolean(currentUser?.isVerified),
       login,
+      requestPasswordReset,
+      updatePassword,
       logout,
       signUp,
       createUserByAdmin,
@@ -273,6 +293,8 @@ export function AuthProvider({ children }) {
       activeWorkspace,
       switchWorkspace,
       login,
+      requestPasswordReset,
+      updatePassword,
       logout,
       signUp,
       createUserByAdmin,

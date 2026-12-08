@@ -1,7 +1,7 @@
 ﻿import { Navigate, Route, Routes } from 'react-router-dom'
 import AppShell from './components/AppShell'
 import DjOnlyGate from './components/DjOnlyGate'
-import { DEFAULT_PATH, SECTIONS } from './data/navigation'
+import { SECTIONS } from './data/navigation'
 import PlaceholderPage from './pages/PlaceholderPage'
 import NotFound from './pages/NotFound'
 import Home from './pages/overview/Home'
@@ -38,6 +38,7 @@ import PublicGallery from './pages/card/PublicGallery'
 import PublicEpk from './pages/card/PublicEpk'
 import Login from './pages/auth/Login'
 import SignUp from './pages/auth/SignUp'
+import ResetPassword from './pages/auth/ResetPassword'
 import UserManagement from './pages/admin/UserManagement'
 import CreateUser from './pages/admin/CreateUser'
 import Broadcast from './pages/admin/Broadcast'
@@ -50,6 +51,7 @@ import FeatureGate from './components/FeatureGate'
 import HelpGuideTab from './pages/help/HelpGuideTab'
 import RequireAuth from './components/RequireAuth'
 import { AdminOnly, PersonalOnly } from './components/AdminOnly'
+import LandingPage from './pages/LandingPage'
 
 const PAGE_COMPONENTS = {
   home: Home,
@@ -95,8 +97,11 @@ const PAGE_COMPONENTS = {
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<SignUp />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/card/byom" element={<PublicCard />} />
       <Route path="/card/:username" element={<PublicCard />} />
       <Route path="/card/:username/gallery/:slug" element={<PublicGallery />} />
       <Route path="/epk/:username" element={<PublicEpk />} />
@@ -107,7 +112,6 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<Navigate to={DEFAULT_PATH} replace />} />
         <Route path="/admin/card" element={<Navigate to="/admin/profile" replace />} />
         {SECTIONS.flatMap((section) =>
           section.pages.map((page) => {
@@ -137,8 +141,8 @@ export default function App() {
           }),
         )}
         <Route path="/custom/:slug" element={<AdminOnly><CustomPageView /></AdminOnly>} />
-        <Route path="*" element={<NotFound />} />
       </Route>
+      <Route path="*" element={<NotFound />} />
     </Routes>
   )
 }

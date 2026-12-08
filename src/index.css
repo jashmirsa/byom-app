@@ -245,7 +245,21 @@ select optgroup {
   }
 }
 
+@keyframes landingFloat {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-10px) rotate(-1deg); }
+}
+
 @layer utilities {
+  .landing-grid {
+    background-image: linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+
+  .animate-float {
+    animation: landingFloat 8s ease-in-out infinite;
+  }
+
   .animate-fade-up {
     animation: fadeUp 0.6s ease-out;
   }
@@ -347,6 +361,7 @@ select optgroup {
 @media (prefers-reduced-motion: reduce) {
   .hero-chrome-ribbon,
   .animate-fade-up,
+  .animate-float,
   .animate-holographic-sheen,
   .animate-spin-slow,
   .animate-bar-grow,
