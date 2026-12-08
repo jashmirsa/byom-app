@@ -1,15 +1,26 @@
 import { useRef, useState } from 'react'
-import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react'
+import { Crop, ImagePlus, RefreshCw, Trash2 } from 'lucide-react'
 import { UPLOAD_MAX_BYTES, readImageFile } from '../lib/brandAssets'
+import ImageFramingModal from './ImageFramingModal'
 
 const ACCEPT = 'image/png,image/jpeg,image/webp,image/svg+xml'
 
 const DEFAULT_PREVIEW = 'h-20 w-20 rounded-xl bg-white/5 object-contain p-2'
 
-export default function ImageDropzone({ label, hint, value, onChange, options, previewClassName = DEFAULT_PREVIEW }) {
+// `framing` is an optional preset from lib/framing (FRAME_PRESETS). When set, uploads open the framing modal
+// before saving, and an Adjust button re-opens it. Without it, the original downscale-on-upload behaviour is used.
+export default function ImageDropzone({ label, hint, value, onChange, options, framing, previewClassName = DEFAULT_PREVIEW }) {
   const inputRef = useRef(null)
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
+  const [framingSource, setFramingSource] = useState(null) // { src, owned } where owned means an object URL to revoke
+
+  const openFraming = (src, owned) => setFramingSource({ src, owned })
+
+  const closeFraming = () => {
+    if (framingSource?.owned) URL.revokeObjectURL(framingSource.src)
+    setFramingSource(null)
+  }
 
   const handleFile = async (file) => {
     if (!file) return
@@ -19,6 +30,11 @@ export default function ImageDropzone({ label, hint, value, onChange, options, p
     }
     if (file.size > UPLOAD_MAX_BYTES) {
       setError('Image must be under 8 MB.')
+      return
+    }
+    if (framing) {
+      setError('')
+      openFraming(URL.createObjectURL(file), true)
       return
     }
     try {
@@ -50,6 +66,16 @@ export default function ImageDropzone({ label, hint, value, onChange, options, p
               <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               Replace
             </button>
+            {framing && (
+              <button
+                type="button"
+                onClick={() => openFraming(value, false)}
+                className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-200 transition hover:bg-white/[0.06]"
+              >
+                <Crop className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                Adjust / Reposition
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onChange('')}
@@ -91,6 +117,20 @@ export default function ImageDropzone({ label, hint, value, onChange, options, p
         }}
       />
       {error && <p className="text-xs text-rose-300">{error}</p>}
+      {framing && framingSource && (
+        <ImageFramingModal
+          key={framingSource.src}
+          source={framingSource.src}
+          preset={framing}
+          title={`Frame your ${label.toLowerCase()}`}
+          onCancel={closeFraming}
+          onApply={(dataUrl) => {
+            onChange(dataUrl)
+            setError('')
+            closeFraming()
+          }}
+        />
+      )}
     </div>
   )
 }

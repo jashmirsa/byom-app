@@ -6,7 +6,7 @@ import { useAccount } from '../context/AccountContext'
 import { useMedia } from '../context/MediaContext'
 import { useToast } from '../context/ToastContext'
 import { useSaveAction } from '../hooks/useSaveAction'
-import { COVER_OPTIONS, PROFILE_OPTIONS } from '../lib/brandAssets'
+import { FRAME_PRESETS } from '../lib/framing'
 
 export default function CardMediaPanel({ onChanged }) {
   const { brandKit, updateBrandKit } = useAccount()
@@ -69,20 +69,20 @@ export default function CardMediaPanel({ onChanged }) {
       </div>
       <ImageDropzone
         label="Profile picture"
-        hint="Square works best. Stored compressed at 400 px."
+        hint="Square works best. Drag and zoom to frame it after upload."
         value={brandKit.profilePicture}
         onChange={(profilePicture) =>
           saveImage({ profilePicture }, profilePicture ? 'Profile picture updated' : 'Profile picture removed')
         }
-        options={PROFILE_OPTIONS}
+        framing={FRAME_PRESETS.avatar}
         previewClassName="h-24 w-24 shrink-0 rounded-full bg-white/5 object-cover"
       />
       <ImageDropzone
         label="Cover photo"
-        hint="Wide landscape image. Stored at 1400 px."
+        hint="Wide landscape image. Drag and zoom to frame it after upload."
         value={brandKit.coverPhoto}
         onChange={(coverPhoto) => saveImage({ coverPhoto }, coverPhoto ? 'Cover photo updated' : 'Cover photo removed')}
-        options={COVER_OPTIONS}
+        framing={FRAME_PRESETS.cover}
         previewClassName="aspect-[16/5] w-full rounded-xl bg-white/5 object-cover"
       />
     </section>

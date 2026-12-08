@@ -10,7 +10,7 @@ import { useAuth } from './AuthContext'
 
 // Brand images saved as data URLs are uploaded to byom-media under the user's own folder.
 const IMAGE_UPLOADS = {
-  profilePicture: { file: 'profile.jpg', maxDimension: 400 },
+  profilePicture: { file: 'profile.jpg', maxDimension: 512 },
   logo: { file: 'logo.png', maxDimension: 400 },
   coverPhoto: { file: 'cover.jpg', maxDimension: 1400 },
 }

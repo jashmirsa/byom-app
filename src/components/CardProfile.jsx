@@ -30,9 +30,9 @@ export default function CardProfile({ owner, upcomingCount, featuredMixes, press
   return (
     <section className="glass overflow-hidden rounded-3xl">
       {brandKit.coverPhoto ? (
-        <img src={brandKit.coverPhoto} alt="" className="h-36 w-full object-cover sm:h-48" />
+        <img src={brandKit.coverPhoto} alt="" className="aspect-[16/5] w-full object-cover" />
       ) : (
-        <div className="h-36 w-full bg-gradient-to-br from-zinc-700/60 via-zinc-900 to-black sm:h-48" aria-hidden="true" />
+        <div className="aspect-[16/5] w-full bg-gradient-to-br from-zinc-700/60 via-zinc-900 to-black" aria-hidden="true" />
       )}
       <div className="flex min-w-0 flex-col gap-6 px-5 pb-6 sm:px-6 md:px-8 md:pb-8">
         <div className="-mt-10 w-fit sm:-mt-12">
