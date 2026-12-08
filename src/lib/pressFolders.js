@@ -133,16 +133,43 @@ export async function updatePressFolder(folderId, updates) {
  * @param {string} folderId - The folder ID
  * @returns {Promise<Object>} { ok: true } or { error: string } on failure
  */
-export async function deletePressFolder(folderId) {
-  const { error } = await supabase
-    .from('press_folders')
-    .delete()
-    .eq('id', folderId)
-  if (error) {
+export async function deletePressFolder(folderId, userId) {
+  if (!folderId || !userId) return { error: 'Unable to identify this folder.' }
+
+  try {
+    // Press photos live in press_kits.data, so move them to General Press before removing the folder.
+    const { data: pressKit, error: fetchError } = await supabase
+      .from('press_kits')
+      .select('data')
+      .eq('owner_id', userId)
+      .maybeSingle()
+    if (fetchError) throw fetchError
+
+    const data = pressKit?.data || {}
+    const pressMedia = Array.isArray(data.pressMedia) ? data.pressMedia : []
+    const reassignedMedia = pressMedia.map((photo) =>
+      photo.folder_id === folderId ? { ...photo, folder_id: null } : photo,
+    )
+
+    if (reassignedMedia.some((photo, index) => photo !== pressMedia[index])) {
+      const { error: updateError } = await supabase
+        .from('press_kits')
+        .update({ data: { ...data, pressMedia: reassignedMedia } })
+        .eq('owner_id', userId)
+      if (updateError) throw updateError
+    }
+
+    const { error: deleteError } = await supabase
+      .from('press_folders')
+      .delete()
+      .eq('id', folderId)
+      .eq('owner_id', userId)
+    if (deleteError) throw deleteError
+    return { ok: true }
+  } catch (error) {
     logError('delete press folder', error)
-    return { error: error.message }
+    return { error: error.message || 'Failed to delete folder.' }
   }
-  return { ok: true }
 }
 
 /**

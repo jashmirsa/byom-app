@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchPressFolders } from '../lib/pressFolders'
+import { deletePressFolder, fetchPressFolders } from '../lib/pressFolders'
 import { logError } from '../lib/sync'
 
 /**
@@ -33,11 +33,25 @@ export function usePressFolders(userId) {
     }
   }
 
+  const removeFolder = async (folderId) => {
+    try {
+      const result = await deletePressFolder(folderId, userId)
+      if (result.error) return result
+      return result
+    } catch (err) {
+      logError('delete press folder', err)
+      return { error: err.message || 'Failed to delete folder.' }
+    } finally {
+      // Keep the hook's folder list current even when the database rejects the delete.
+      if (userId) await refetch()
+    }
+  }
+
   useEffect(() => {
     refetch()
   }, [userId])
 
-  return { folders, loading, error, refetch }
+  return { folders, loading, error, refetch, removeFolder }
 }
 
 /**

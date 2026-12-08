@@ -30,7 +30,7 @@ export default function UploadPress() {
   const { currentUser } = useAuth()
   const { pressMedia, pressKit, addPressPhotos, updatePressPhoto, deletePressPhoto, togglePressKitPhoto, saveMedia, mediaDirty } = useMedia()
   const { notify } = useToast()
-  const { folders, refetch: refetchFolders } = usePressFolders(currentUser?.id)
+  const { folders, refetch: refetchFolders, removeFolder } = usePressFolders(currentUser?.id)
   const [uploadCategory, setUploadCategory] = useState(PHOTO_CATEGORIES[0])
   const [filter, setFilter] = useState('All')
   const [isDragging, setIsDragging] = useState(false)
@@ -38,6 +38,8 @@ export default function UploadPress() {
   const [lightboxId, setLightboxId] = useState(null)
   const [folderEditorOpen, setFolderEditorOpen] = useState(false)
   const [editingFolder, setEditingFolder] = useState(null)
+  const [folderToDelete, setFolderToDelete] = useState(null)
+  const [isDeletingFolder, setIsDeletingFolder] = useState(false)
 
   const selectedIds = pressKit.selectedImageIds
   const visiblePhotos = filter === 'All' ? pressMedia : pressMedia.filter((photo) => photo.category === filter)
@@ -110,10 +112,34 @@ export default function UploadPress() {
     }
   }
 
-  const handleFolderSave = async (savedFolder) => {
+  const handleFolderSave = async () => {
     setFolderEditorOpen(false)
     setEditingFolder(null)
     await refetchFolders()
+  }
+
+  const handleDeleteFolder = async () => {
+    if (!folderToDelete) return
+    setIsDeletingFolder(true)
+    try {
+      const result = await removeFolder(folderToDelete.id)
+      if (result.error) {
+        notify(result.error, 'error')
+        return
+      }
+      pressMedia
+        .filter((photo) => photo.folder_id === folderToDelete.id)
+        .forEach((photo) => updatePressPhoto(photo.id, { folder_id: null }))
+      setFilter('All')
+      setFolderEditorOpen(false)
+      setEditingFolder(null)
+      notify('Folder deleted. Its photos are in All / General Press.')
+    } catch (error) {
+      notify(error.message || 'Could not delete this folder.', 'error')
+    } finally {
+      setIsDeletingFolder(false)
+      setFolderToDelete(null)
+    }
   }
 
   return (
@@ -221,6 +247,13 @@ export default function UploadPress() {
                       Copy Link
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setFolderToDelete(folder)}
+                    className="text-xs text-zinc-500 transition hover:text-red-300"
+                  >
+                    Delete
+                  </button>
                 </div>
               </div>
             ))}
@@ -346,8 +379,26 @@ export default function UploadPress() {
             setEditingFolder(null)
           }}
           onCopyLink={handleCopyShareLink}
+          onDelete={(folder) => setFolderToDelete(folder)}
           pressPhotos={pressMedia}
         />
+      )}
+
+      {folderToDelete && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="delete-folder-title" className="glass w-full max-w-md rounded-2xl border border-white/10 p-6 shadow-2xl">
+            <h2 id="delete-folder-title" className="font-display text-base font-semibold uppercase tracking-wide text-white">Delete {folderToDelete.title}?</h2>
+            <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+              This removes the gallery folder. Uploaded press photos will be kept safely in All / General Press.
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button type="button" onClick={() => setFolderToDelete(null)} disabled={isDeletingFolder} className={BUTTON_GHOST}>Cancel</button>
+              <button type="button" onClick={handleDeleteFolder} disabled={isDeletingFolder} className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-2 text-sm text-red-200 transition hover:bg-red-500/20 disabled:opacity-50">
+                {isDeletingFolder ? 'Deleting...' : 'Delete Folder'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       <div className="mt-6 flex justify-end">{saveButton}</div>

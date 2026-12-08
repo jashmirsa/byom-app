@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext'
 import { uploadMediaFile } from '../lib/storage'
 import { BUTTON_GHOST, BUTTON_PRIMARY } from '../lib/classes'
 
-export default function FolderEditorModal({ userId, folder, onSave, onCancel, onCopyLink, pressPhotos = [] }) {
+export default function FolderEditorModal({ userId, folder, onSave, onCancel, onCopyLink, onDelete, pressPhotos = [] }) {
   const { notify } = useToast()
   const fileInputRef = useRef(null)
   const [title, setTitle] = useState(folder?.title || '')
@@ -303,6 +303,15 @@ export default function FolderEditorModal({ userId, folder, onSave, onCancel, on
 
         {/* Footer (Sticky) */}
         <div className="flex-shrink-0 px-6 py-4 border-t border-white/10 space-y-3">
+          {isEditing && onDelete && (
+            <button
+              type="button"
+              onClick={() => onDelete(folder)}
+              className="w-full rounded-xl border border-red-400/20 bg-red-500/[0.04] px-4 py-2 text-sm text-red-300/80 transition hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-200"
+            >
+              Delete Folder
+            </button>
+          )}
           {/* Copy Share Link Button (Only when editing and shown on card) */}
           {isEditing && showOnCard && (
             <button
