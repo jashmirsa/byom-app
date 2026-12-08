@@ -10,7 +10,7 @@ import { BUTTON_GHOST, BUTTON_PRIMARY } from '../../lib/classes'
 
 const EMPTY_FORM = { displayName: '', username: '', email: '', password: '', accountType: 'dj', role: 'user', isVerified: false }
 const ACCOUNT_OPTIONS = [
-  { value: 'dj', label: 'DJ' },
+  { value: 'dj', label: 'Artist / DJ' },
   { value: 'influencer', label: 'Influencer' },
 ]
 const ROLE_OPTIONS = [

@@ -10,7 +10,7 @@ import AuthLayout from './AuthLayout'
 
 const EMPTY_FORM = { displayName: '', username: '', email: '', password: '', confirm: '', accountType: 'dj' }
 const ACCOUNT_OPTIONS = [
-  { value: 'dj', label: 'DJ' },
+  { value: 'dj', label: 'Artist / DJ' },
   { value: 'influencer', label: 'Influencer' },
 ]
 

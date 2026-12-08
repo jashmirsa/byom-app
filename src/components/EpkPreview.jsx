@@ -1,4 +1,5 @@
 import { KIT_LINK_FIELDS, isHeroPhoto, toHref, youtubeThumbnail } from '../lib/media'
+import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 import SocialPlatformIcon from './SocialPlatformIcon'
 import VerifiedBadge from './VerifiedBadge'
 
@@ -19,7 +20,7 @@ export default function EpkPreview({ kit, role, photos, mixes, verified = false,
     <article className={`rounded-3xl border p-5 sm:p-6 md:p-8 ${surface}`} aria-label="Press kit preview">
       {logo && <img src={logo} alt="" className="mb-5 max-h-14 max-w-[200px] bg-transparent object-contain" />}
       <p className={`text-[11px] uppercase tracking-[0.18em] ${muted}`}>
-        {role === 'dj' ? 'DJ' : 'Creator'} · {kit.location}
+        {role === 'dj' ? ACCOUNT_TYPE_LABELS.dj : 'Creator'} · {kit.location}
       </p>
       <h2 className="mt-2 flex items-center gap-3 font-display text-3xl font-semibold uppercase tracking-wide">
         {kit.displayName || 'Artist'}

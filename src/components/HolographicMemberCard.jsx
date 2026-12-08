@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import VerifiedBadge from './VerifiedBadge'
 import HeroHubCard from './HeroHubCard'
 import { useAppConfig } from '../context/AppConfigContext'
+import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 
 export default function HolographicMemberCard({ user, isDJ, isVerified }) {
   const { heroPromo } = useAppConfig()
@@ -17,7 +18,7 @@ export default function HolographicMemberCard({ user, isDJ, isVerified }) {
     .toUpperCase()
     .slice(0, 2)
 
-  const roleLabel = isDJ ? 'DJ' : 'Influencer'
+  const roleLabel = isDJ ? ACCOUNT_TYPE_LABELS.dj : ACCOUNT_TYPE_LABELS.influencer
   const greeting = `Welcome back, ${displayName.split(' ')[0]}`
 
   const avatar = (sizeClass, initialsClass) => (

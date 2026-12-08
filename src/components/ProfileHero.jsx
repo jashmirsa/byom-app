@@ -4,6 +4,7 @@ import { useAccount } from '../context/AccountContext'
 import { useToast } from '../context/ToastContext'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
 import { profile } from '../data/mockData'
+import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 
 export const SHARE_LINK = `https://byom.pianoland.co.za/${profile.username}`
 
@@ -48,7 +49,7 @@ export default function ProfileHero() {
         </div>
         <div className="min-w-0 space-y-1 text-[11px] tracking-wide text-zinc-300 uppercase md:text-xs">
           <p>
-            Occupation : <span className="font-semibold text-white">{isDJ ? 'DJ' : 'Influencer'}</span>
+            Occupation : <span className="font-semibold text-white">{isDJ ? ACCOUNT_TYPE_LABELS.dj : ACCOUNT_TYPE_LABELS.influencer}</span>
           </p>
           <p>
             Based in : <span className="font-semibold text-white">{profile.location}</span>

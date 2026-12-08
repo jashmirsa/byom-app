@@ -12,6 +12,7 @@ import { useMedia } from '../../context/MediaContext'
 import { useToast } from '../../context/ToastContext'
 import { STATUSES } from '../../lib/auth'
 import { startOfToday, toIsoDate } from '../../lib/format'
+import { ACCOUNT_TYPE_LABELS } from '../../lib/accountLabels'
 import { useCardMedia } from '../../lib/publicCard'
 import { fetchDjPrepStatuses, toggleDjPrepAccess } from '../../lib/djAdminUnlock'
 
@@ -145,7 +146,7 @@ export default function UserManagement() {
                     </p>
                     <p className="text-xs text-zinc-400">{user.email}</p>
                   </td>
-                  <td className="px-4 py-3 text-zinc-300 capitalize">{user.accountType}</td>
+                  <td className="px-4 py-3 whitespace-nowrap text-zinc-300">{ACCOUNT_TYPE_LABELS[user.accountType] ?? user.accountType}</td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full border px-2 py-0.5 text-[11px] capitalize ${STATUS_STYLES[user.status] ?? ''}`}>
                       {user.status}

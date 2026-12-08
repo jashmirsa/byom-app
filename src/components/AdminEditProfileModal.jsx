@@ -12,7 +12,7 @@ import { uploadMediaFile } from '../lib/storage'
 import { logError } from '../lib/sync'
 
 const ACCOUNT_TYPES = [
-  { value: 'dj', label: 'DJ / Producer' },
+  { value: 'dj', label: 'Artist / DJ' },
   { value: 'influencer', label: 'Creator / Influencer' },
 ]
 

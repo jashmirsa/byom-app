@@ -21,7 +21,7 @@ export const BROADCAST_CATEGORIES = ['Product News', 'Promo', 'Account Notice', 
 
 export const AUDIENCE_OPTIONS = [
   { value: 'all', label: 'All approved users' },
-  { value: 'dj', label: 'DJs only' },
+  { value: 'dj', label: 'Artist / DJs only' },
   { value: 'influencer', label: 'Influencers only' },
   { value: 'verified', label: 'Verified accounts only' },
   { value: 'user', label: 'One specific user' },

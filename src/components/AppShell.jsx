@@ -7,6 +7,7 @@ import { useAdmin } from '../context/AdminContext'
 import { useAdminProfile } from '../context/AdminProfileContext'
 import { useAuth } from '../context/AuthContext'
 import { toHref } from '../lib/media'
+import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 import { ADMIN_DEFAULT_PATH, DEFAULT_PATH, WORKSPACES } from '../data/navigation'
 import NavPanel from './NavPanel'
 import MobileHeader from './MobileHeader'
@@ -165,7 +166,7 @@ export default function AppShell() {
                   {isVerified && !isAdminWorkspace && <VerifiedBadge className="h-3.5 w-3.5 shrink-0" />}
                 </p>
                 <p className="truncate text-[11px] text-zinc-400">
-                  {isAdminWorkspace ? profile.roleLabel : isDJ ? 'DJ' : 'Influencer'}
+                  {isAdminWorkspace ? profile.roleLabel : isDJ ? ACCOUNT_TYPE_LABELS.dj : ACCOUNT_TYPE_LABELS.influencer}
                 </p>
               </div>
             )}

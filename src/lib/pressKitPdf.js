@@ -49,7 +49,7 @@ export async function downloadPressKitPdf({ kit, role, photos, mixes, verified =
   const bottomLimit = pageHeight - MARGIN
   const highlights = kit.highlights[role] ?? []
   const tags = kit.tags[role] ?? []
-  const roleLabel = role === 'dj' ? 'DJ' : 'Creator'
+  const roleLabel = role === 'dj' ? 'Artist / DJ' : 'Creator'
   let y = MARGIN
 
   const paintPage = () => {

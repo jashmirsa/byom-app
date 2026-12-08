@@ -7,6 +7,7 @@ import HoloRateCard from '../../components/HoloRateCard'
 import PageHeader from '../../components/PageHeader'
 import TextField from '../../components/TextField'
 import { useAccount, ACCOUNT_TYPES } from '../../context/AccountContext'
+import { ACCOUNT_TYPE_LABELS } from '../../lib/accountLabels'
 import { useAdmin } from '../../context/AdminContext'
 import { useMedia } from '../../context/MediaContext'
 import { useToast } from '../../context/ToastContext'
@@ -36,7 +37,7 @@ export default function RateCard() {
 
   const isDJ = accountType === ACCOUNT_TYPES.DJ
   const role = isDJ ? RATE_ROLES.DJ : RATE_ROLES.INFLUENCER
-  const roleLabel = isDJ ? 'DJ' : 'Influencer'
+  const roleLabel = isDJ ? ACCOUNT_TYPE_LABELS.dj : ACCOUNT_TYPE_LABELS.influencer
   const services = rateCard.services[role]
   const holder = {
     displayName: brandKit.displayName,

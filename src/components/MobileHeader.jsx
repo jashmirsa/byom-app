@@ -38,13 +38,14 @@ export default function MobileHeader() {
                   key={option.value}
                   type="button"
                   aria-pressed={isActive}
+                  aria-label={option.label}
                   onClick={() => setAccountType(option.value)}
                   className={`flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition ${
                     isActive ? 'bg-white text-zinc-950' : 'text-zinc-400'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                  {option.label}
+                  <span className="hidden whitespace-nowrap min-[380px]:inline">{option.label}</span>
                 </button>
               )
             })}

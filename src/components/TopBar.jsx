@@ -5,10 +5,11 @@ import { useAuth } from '../context/AuthContext'
 import { useNotifications } from '../context/NotificationsContext'
 import { WORKSPACES } from '../data/navigation'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
+import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 
 export const ACCOUNT_OPTIONS = [
-  { value: ACCOUNT_TYPES.DJ, label: 'DJ', icon: Disc3 },
-  { value: ACCOUNT_TYPES.INFLUENCER, label: 'Influencer', icon: Sparkles },
+  { value: ACCOUNT_TYPES.DJ, label: ACCOUNT_TYPE_LABELS.dj, icon: Disc3 },
+  { value: ACCOUNT_TYPES.INFLUENCER, label: ACCOUNT_TYPE_LABELS.influencer, icon: Sparkles },
 ]
 
 export default function TopBar({ onMenu }) {
@@ -58,7 +59,7 @@ export default function TopBar({ onMenu }) {
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                <span className="hidden sm:inline">{option.label}</span>
+                <span className="hidden whitespace-nowrap sm:inline">{option.label}</span>
               </button>
             )
           })}

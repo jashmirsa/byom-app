@@ -4,6 +4,7 @@ import { ACCOUNT_TYPES } from '../context/AccountContext'
 import { BUTTON_GHOST } from '../lib/classes'
 import { DEFAULT_CARD_VISIBILITY, SOCIAL_LINK_FIELDS } from '../lib/brandKit'
 import { toHref } from '../lib/media'
+import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 
 function Avatar({ src, initials }) {
   if (src) return <img src={src} alt="" className="h-20 w-20 rounded-full object-cover ring-4 ring-[#09090B] sm:h-24 sm:w-24" />
@@ -24,7 +25,7 @@ export default function CardProfile({ owner, upcomingCount, featuredMixes, press
     .map((part) => part[0])
     .join('')
   const socialLinks = SOCIAL_LINK_FIELDS.filter((field) => brandKit.links[field.key])
-  const roleLabel = roleOverride ?? (isDJ ? 'DJ' : 'Influencer')
+  const roleLabel = roleOverride ?? (isDJ ? ACCOUNT_TYPE_LABELS.dj : ACCOUNT_TYPE_LABELS.influencer)
   const locationLine = [roleLabel, brandKit.location].filter(Boolean).join(' · ')
 
   return (

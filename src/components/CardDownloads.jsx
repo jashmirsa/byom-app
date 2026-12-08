@@ -7,6 +7,7 @@ import { useToast } from '../context/ToastContext'
 import { ACCOUNT_TYPES } from '../context/AccountContext'
 import { BUTTON_GHOST } from '../lib/classes'
 import { DEFAULT_CARD_VISIBILITY } from '../lib/brandKit'
+import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 import { downloadPressKitPdf } from '../lib/pressKitPdf'
 import { downloadRateCardPdf } from '../lib/rateCardPdf'
 import { exportCardAsImage } from '../lib/exportCardAsImage'
@@ -28,7 +29,7 @@ export default function CardDownloads({ owner, media }) {
   const pdfEnabled = settings.toggles.pdfExports
   const isDJ = owner.accountType === ACCOUNT_TYPES.DJ
   const role = isDJ ? 'dj' : 'influencer'
-  const roleLabel = isDJ ? 'DJ' : 'Influencer'
+  const roleLabel = isDJ ? ACCOUNT_TYPE_LABELS.dj : ACCOUNT_TYPE_LABELS.influencer
   const holder = {
     displayName: owner.brandKit.displayName,
     roleLabel,

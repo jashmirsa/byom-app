@@ -15,7 +15,7 @@ import { BUTTON_GHOST } from '../../lib/classes'
 import { SOCIAL_LINK_FIELDS, normalizeSlug } from '../../lib/brandKit'
 
 const ROLE_OPTIONS = [
-  { value: ACCOUNT_TYPES.DJ, label: 'DJ' },
+  { value: ACCOUNT_TYPES.DJ, label: 'Artist / DJ' },
   { value: ACCOUNT_TYPES.INFLUENCER, label: 'Influencer' },
 ]
 const LOGO_OPTIONS = { maxDimension: 480, outputType: 'image/png' }
