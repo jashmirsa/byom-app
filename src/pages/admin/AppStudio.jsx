@@ -130,14 +130,14 @@ export default function AppStudio() {
 
         <section className="glass flex flex-col gap-4 rounded-2xl p-6">
           <h2 className="text-sm font-semibold text-white">Sidebar menu</h2>
-          <p className="text-xs text-zinc-500">Folders, order, names and visibility are managed in the Menu Manager and apply to every user. Reset restores the default layout.</p>
+          <p className="text-xs text-zinc-500">Artist / DJ, Influencer and Admin Studio menus are managed independently in Menu Manager. Reset restores the default order for your account type.</p>
           <div className="flex flex-wrap justify-end gap-2">
             <Link to="/admin/menu" className={BUTTON_PRIMARY}>
               Open Menu Manager
             </Link>
             <button type="button" onClick={() => resetOrder()} className={`${BUTTON_GHOST} inline-flex items-center gap-2`}>
               <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              Reset Default Menu Order
+              Reset My Account Type Order
             </button>
           </div>
         </section>

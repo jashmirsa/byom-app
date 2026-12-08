@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import {
   findResolvedPath,
   getDefaultNavigationOrder,
+  getMenuSectionDefinitions,
   resolveNavigationSections,
   serializeNavigationLayout,
 } from '../data/navigation'
@@ -24,6 +25,19 @@ import { useToast } from './ToastContext'
 const SETTING_KEY = LAYOUT_KEY
 const NavigationOrderContext = createContext(null)
 
+function splitCreatorMenuConfig(value) {
+  if (!value || typeof value !== 'object') return { dj: null, influencer: null }
+  if (value.dj || value.influencer) return { dj: value.dj ?? null, influencer: value.influencer ?? null }
+  if (value.creator && typeof value.creator === 'object') return { dj: value.creator, influencer: null }
+  // Before the role split, sidebar_nav_order stored one unwrapped creator layout.
+  if (Array.isArray(value.sectionOrder) || value.itemOrders) return { dj: value, influencer: null }
+  return { dj: null, influencer: null }
+}
+
+function mergeCreatorMenuConfig(value, menuType, layout) {
+  return { ...splitCreatorMenuConfig(value), [menuType]: layout }
+}
+
 function mapCustomPage(row) {
   return {
     id: row.id,
@@ -40,9 +54,11 @@ export function NavigationOrderProvider({ children }) {
   const { notify } = useToast()
   const { isFeatureEnabled } = useAppConfig()
   const userId = currentUser?.id ?? null
-  const [savedLayout, setSavedLayout] = useState(null)
+  const [savedCreatorConfig, setSavedCreatorConfig] = useState(null)
+  const [creatorConfigReady, setCreatorConfigReady] = useState(false)
 
   useEffect(() => {
+    setCreatorConfigReady(false)
     if (!userId) return undefined
     let cancelled = false
 
@@ -57,7 +73,8 @@ export function NavigationOrderProvider({ children }) {
           logError('load menu order', error)
           return
         }
-        setSavedLayout(data?.value ?? null)
+        setSavedCreatorConfig(data?.value ?? null)
+        setCreatorConfigReady(true)
       })
 
     return () => {
@@ -74,7 +91,7 @@ export function NavigationOrderProvider({ children }) {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'app_settings', filter: `key=eq.${SETTING_KEY}` },
         (payload) => {
-          setSavedLayout(payload.eventType === 'DELETE' ? null : (payload.new?.value ?? null))
+          setSavedCreatorConfig(payload.eventType === 'DELETE' ? null : (payload.new?.value ?? null))
         },
       )
       .subscribe((status, error) => {
@@ -86,7 +103,16 @@ export function NavigationOrderProvider({ children }) {
     }
   }, [userId])
 
-  const sections = useMemo(() => resolveNavigationSections(savedLayout), [savedLayout])
+  const creatorLayouts = useMemo(() => splitCreatorMenuConfig(savedCreatorConfig), [savedCreatorConfig])
+  const djDefinitions = useMemo(() => getMenuSectionDefinitions('dj'), [])
+  const influencerDefinitions = useMemo(() => getMenuSectionDefinitions('influencer'), [])
+  const djSections = useMemo(() => resolveNavigationSections(creatorLayouts.dj, djDefinitions), [creatorLayouts.dj, djDefinitions])
+  const influencerSections = useMemo(
+    () => resolveNavigationSections(creatorLayouts.influencer, influencerDefinitions),
+    [creatorLayouts.influencer, influencerDefinitions],
+  )
+  const activeMenu = currentUser?.accountType === 'influencer' ? 'influencer' : 'dj'
+  const sections = activeMenu === 'dj' ? djSections : influencerSections
 
   // Sidebar view: hidden folders and pages removed, and pages behind a disabled feature switch removed.
   const sidebarSections = useMemo(
@@ -105,19 +131,24 @@ export function NavigationOrderProvider({ children }) {
 
   // Writes a full layout (sections in order, pages with folder, label and hidden meta).
   const saveLayout = useCallback(
-    async (resolvedSections, successMessage = 'Menu updated for all users') => {
-      const previous = savedLayout
+    async (menuType, resolvedSections, successMessage = 'Menu updated for this account type') => {
+      if (!creatorConfigReady) {
+        notify('Menu settings are still loading. Try again in a moment.', 'error')
+        return false
+      }
+      const previous = savedCreatorConfig
       const layout = serializeNavigationLayout(resolvedSections)
-      setSavedLayout(layout)
+      const next = mergeCreatorMenuConfig(previous, menuType, layout)
+      setSavedCreatorConfig(next)
 
       const { error } = await supabase.from('app_settings').upsert(
-        { key: SETTING_KEY, value: layout, updated_at: new Date().toISOString(), updated_by: userId },
+        { key: SETTING_KEY, value: next, updated_at: new Date().toISOString(), updated_by: userId },
         { onConflict: 'key' },
       )
 
       if (error) {
         logError('save menu layout', error)
-        setSavedLayout(previous)
+        setSavedCreatorConfig(previous)
         notify('Could not update the menu', 'error')
         return false
       }
@@ -125,28 +156,33 @@ export function NavigationOrderProvider({ children }) {
       notify(successMessage)
       return true
     },
-    [notify, savedLayout, userId],
+    [creatorConfigReady, notify, savedCreatorConfig, userId],
   )
 
-  const resetOrder = useCallback(async () => {
-    const previous = savedLayout
-    setSavedLayout(null)
+  const resetOrder = useCallback(async (menuType = activeMenu) => {
+    if (!creatorConfigReady) {
+      notify('Menu settings are still loading. Try again in a moment.', 'error')
+      return false
+    }
+    const previous = savedCreatorConfig
+    const next = mergeCreatorMenuConfig(previous, menuType, getDefaultNavigationOrder(menuType))
+    setSavedCreatorConfig(next)
 
     const { error } = await supabase.from('app_settings').upsert(
-      { key: SETTING_KEY, value: getDefaultNavigationOrder(), updated_at: new Date().toISOString(), updated_by: userId },
+      { key: SETTING_KEY, value: next, updated_at: new Date().toISOString(), updated_by: userId },
       { onConflict: 'key' },
     )
 
     if (error) {
       logError('reset menu layout', error)
-      setSavedLayout(previous)
+      setSavedCreatorConfig(previous)
       notify('Could not reset the menu', 'error')
       return false
     }
 
-    notify('Default menu restored for all users')
+    notify(`Default ${menuType === 'dj' ? 'Artist / DJ' : 'Influencer'} menu restored`)
     return true
-  }, [notify, savedLayout, userId])
+  }, [activeMenu, creatorConfigReady, notify, savedCreatorConfig, userId])
 
   // Admin menu (folders, page names, visibility) is stored in app_settings under admin_nav_config.
   // Custom pages are rows in custom_pages; their sidebar placement follows section_id unless the layout says otherwise.
@@ -304,6 +340,10 @@ export function NavigationOrderProvider({ children }) {
   const value = useMemo(
     () => ({
       sections,
+      djSections,
+      influencerSections,
+      activeMenu,
+      creatorConfigReady,
       sidebarSections,
       resolvePath,
       saveLayout,
@@ -319,6 +359,10 @@ export function NavigationOrderProvider({ children }) {
     }),
     [
       sections,
+      djSections,
+      influencerSections,
+      activeMenu,
+      creatorConfigReady,
       sidebarSections,
       resolvePath,
       saveLayout,

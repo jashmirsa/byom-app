@@ -7,7 +7,7 @@ import { useDjPlugin } from '../context/DjPluginContext'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
 import { useNotifications } from '../context/NotificationsContext'
 import { useToast } from '../context/ToastContext'
-import { WORKSPACES, getDefaultNavigationOrder, getVisiblePages, resolveNavigationSections } from '../data/navigation'
+import { WORKSPACES, getDefaultNavigationOrder, getMenuSectionDefinitions, getVisiblePages, resolveNavigationSections } from '../data/navigation'
 import AdminSidebarMenu from './AdminSidebarMenu'
 
 const LOCKED_MESSAGE = 'Feature locked — unlock via Admin'
@@ -23,6 +23,7 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
   const { notify } = useToast()
   const { pathname } = useLocation()
   const activeSectionId = resolvePath(pathname).section?.id ?? null
+  const menuType = isDJ ? 'dj' : 'influencer'
   const [openSectionIds, setOpenSectionIds] = useState(() => (activeSectionId ? [activeSectionId] : []))
   const [trackedSectionId, setTrackedSectionId] = useState(activeSectionId)
 
@@ -48,12 +49,12 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
   }
 
   const saveOrder = async () => {
-    if (await saveLayout(draft, 'Sidebar order saved for all users')) cancelReordering()
+    if (await saveLayout(menuType, draft, `Sidebar order saved for ${isDJ ? 'Artist / DJ' : 'Influencer'} accounts`)) cancelReordering()
   }
 
   // Restores default folder and page order for everyone. Names and visibility are kept.
   const resetOrder = async () => {
-    const defaults = resolveNavigationSections(getDefaultNavigationOrder())
+    const defaults = resolveNavigationSections(getDefaultNavigationOrder(menuType), getMenuSectionDefinitions(menuType))
     const currentSections = new Map(sections.map((section) => [section.id, section]))
     const currentPages = new Map(sections.flatMap((section) => section.pages).map((page) => [page.id, page]))
     const reset = defaults.map((section) => ({
@@ -61,7 +62,7 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
       pages: section.pages.map((page) => currentPages.get(page.id)),
     }))
     cancelReordering()
-    await saveLayout(reset, 'Default menu order restored for all users')
+    await saveLayout(menuType, reset, `Default ${isDJ ? 'Artist / DJ' : 'Influencer'} menu order restored`)
   }
 
   const moveSection = (fromId, toId) => setDraft((list) => moveById(list, fromId, toId))

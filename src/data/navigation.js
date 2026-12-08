@@ -250,10 +250,29 @@ function mergeIdOrder(savedIds, defaultIds) {
   return merged
 }
 
-export function getDefaultNavigationOrder() {
+export function getMenuSectionDefinitions(menuType = 'all') {
+  if (menuType === 'dj') {
+    return SECTIONS
+      .filter((section) => !section.adminOnly && !section.influencerOnly)
+      .map((section) => ({ ...section, pages: section.pages.filter((page) => !page.influencerOnly) }))
+  }
+  if (menuType === 'influencer') {
+    const influencerOrder = ['overview', 'brand-deals', 'invoices-influencer', 'media', 'networking', 'help', 'account', 'notifications']
+    const definitions = new Map(
+      SECTIONS
+        .filter((section) => !section.adminOnly && !section.djOnly)
+        .map((section) => [section.id, { ...section, pages: section.pages.filter((page) => !page.djOnly) }]),
+    )
+    return influencerOrder.map((id) => definitions.get(id)).filter(Boolean)
+  }
+  return SECTIONS
+}
+
+export function getDefaultNavigationOrder(menuType = 'all') {
+  const definitions = getMenuSectionDefinitions(menuType)
   return {
-    sectionOrder: SECTIONS.map((section) => section.id),
-    itemOrders: Object.fromEntries(SECTIONS.map((section) => [section.id, section.pages.map((page) => page.id)])),
+    sectionOrder: definitions.map((section) => section.id),
+    itemOrders: Object.fromEntries(definitions.map((section) => [section.id, section.pages.map((page) => page.id)])),
   }
 }
 
@@ -264,10 +283,10 @@ function cleanLabel(value, fallback) {
 // Resolves a saved layout against SECTIONS. Pages can move between folders, and labels and hidden flags come from meta.
 // Tolerates missing or stale data: unknown IDs are dropped and new default pages are appended to their default folder.
 // Layout shape: { sectionOrder, itemOrders, sectionMeta: { [id]: { label?, hidden? } }, pageMeta: { [id]: { label?, hidden? } } }
-export function resolveNavigationSections(layout) {
-  const sectionIds = mergeIdOrder(layout?.sectionOrder, SECTIONS.map((section) => section.id))
+export function resolveNavigationSections(layout, definitions = SECTIONS) {
+  const sectionIds = mergeIdOrder(layout?.sectionOrder, definitions.map((section) => section.id))
   const pageDefs = new Map()
-  for (const section of SECTIONS) {
+  for (const section of definitions) {
     for (const page of section.pages) pageDefs.set(page.id, page)
   }
 
@@ -281,7 +300,7 @@ export function resolveNavigationSections(layout) {
       placed.get(sectionId).push(pageId)
     }
   }
-  for (const section of SECTIONS) {
+  for (const section of definitions) {
     for (const page of section.pages) {
       if (seen.has(page.id)) continue
       seen.add(page.id)
@@ -290,7 +309,7 @@ export function resolveNavigationSections(layout) {
   }
 
   return sectionIds.map((sectionId) => {
-    const base = SECTIONS.find((section) => section.id === sectionId)
+    const base = definitions.find((section) => section.id === sectionId)
     const sectionMeta = layout?.sectionMeta?.[sectionId] ?? {}
     return {
       ...base,

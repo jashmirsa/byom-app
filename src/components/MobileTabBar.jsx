@@ -1,18 +1,9 @@
 import { useState } from 'react'
-import { CalendarDays, Clapperboard, House, Menu, Receipt, X } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAccount } from '../context/AccountContext'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
 import { getVisiblePages } from '../data/navigation'
-
-// Each tab opens a submenu sheet for its section. Sections without a tab appear under More.
-const TABS = [
-  { label: 'Overview', sectionId: 'overview', icon: House },
-  { label: 'Media Kit', sectionId: 'media', icon: Clapperboard },
-  { label: 'Bookings', sectionId: 'booking', icon: CalendarDays },
-  { label: 'Invoices', sectionId: 'invoices', icon: Receipt },
-]
-const TAB_SECTION_IDS = TABS.map((tab) => tab.sectionId)
 
 const tabClass = (isActive) =>
   `flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition ${
@@ -72,29 +63,20 @@ function SheetGroup({ label, children }) {
 export default function MobileTabBar({ isAdminWorkspace }) {
   const { pathname } = useLocation()
   const { isDJ } = useAccount()
-  const { sidebarSections: sections, resolvePath } = useNavigationOrder()
+  const { sidebarSections, adminSidebarFolders, resolvePath } = useNavigationOrder()
+  const sections = isAdminWorkspace ? adminSidebarFolders : sidebarSections
   const [openSheet, setOpenSheet] = useState(null)
 
   const close = () => setOpenSheet(null)
   const toggle = (key) => setOpenSheet((current) => (current === key ? null : key))
   const activeSectionId = resolvePath(pathname).section?.id
   
-  // Filter sections based on account type (DJ vs Influencer) and visibility
-  const isInfluencer = !isDJ
-  const visibleSections = sections.filter(
-    (section) => 
-      !section.adminOnly && 
-      (!section.djOnly && !section.influencerOnly || (isDJ && section.djOnly) || (isInfluencer && section.influencerOnly))
-  )
-
-  const tabSection = TAB_SECTION_IDS.includes(openSheet)
-    ? visibleSections.find((section) => section.id === openSheet)
-    : null
-
-  // Admin workspace: More lists admin sections. Personal workspace: More lists every section without a tab.
-  const moreSections = visibleSections.filter((section) =>
-    isAdminWorkspace ? section.adminOnly : !section.adminOnly && !TAB_SECTION_IDS.includes(section.id)
-  )
+  // Keep the mobile shortcuts aligned with the active account-type menu. All remaining
+  // role sections, and all Admin Studio folders, stay available from More.
+  const tabSections = isAdminWorkspace ? [] : sections.slice(0, 4)
+  const tabSectionIds = tabSections.map((section) => section.id)
+  const tabSection = tabSections.find((section) => section.id === openSheet) ?? null
+  const moreSections = isAdminWorkspace ? sections : sections.filter((section) => !tabSectionIds.includes(section.id))
 
   return (
     <>
@@ -103,15 +85,16 @@ export default function MobileTabBar({ isAdminWorkspace }) {
         className="fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-black/80 px-2 pt-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
       >
         {!isAdminWorkspace &&
-          TABS.map(({ label, sectionId, icon: Icon }) => {
-            const isActive = activeSectionId === sectionId
-            const isOpen = openSheet === sectionId
+          tabSections.map((section) => {
+            const Icon = section.icon
+            const isActive = activeSectionId === section.id
+            const isOpen = openSheet === section.id
             return (
               <button
-                key={sectionId}
+                key={section.id}
                 type="button"
                 aria-expanded={isOpen}
-                onClick={() => toggle(sectionId)}
+                onClick={() => toggle(section.id)}
                 className={tabClass(isActive || isOpen)}
               >
                 <span
@@ -121,7 +104,7 @@ export default function MobileTabBar({ isAdminWorkspace }) {
                 >
                   <Icon className="h-5 w-5" strokeWidth={isActive || isOpen ? 2 : 1.75} aria-hidden="true" />
                 </span>
-                {label}
+                {section.label}
               </button>
             )
           })}

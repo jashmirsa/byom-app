@@ -4,7 +4,7 @@ import PageHeader from '../../components/PageHeader'
 import Segmented from '../../components/Segmented'
 import { useAppConfig } from '../../context/AppConfigContext'
 import { useNavigationOrder } from '../../context/NavigationOrderContext'
-import { resolveNavigationSections, serializeNavigationLayout } from '../../data/navigation'
+import { getMenuSectionDefinitions, resolveNavigationSections, serializeNavigationLayout } from '../../data/navigation'
 import {
   createFolder,
   customMenuPage,
@@ -17,7 +17,8 @@ import {
 } from '../../lib/adminNav'
 import { FIELD_INPUT } from '../../lib/classes'
 
-const MENU_CREATOR = 'creator'
+const MENU_DJ = 'dj'
+const MENU_INFLUENCER = 'influencer'
 const MENU_ADMIN = 'admin'
 
 const ICON_BUTTON =
@@ -50,17 +51,27 @@ function patchPage(list, pageId, patch) {
 }
 
 export default function MenuManager() {
-  const [menu, setMenu] = useState(MENU_CREATOR)
+  const [menu, setMenu] = useState(MENU_DJ)
   // Switching menus remounts the editor so each menu starts from its own saved layout.
   return <MenuEditor key={menu} menu={menu} onMenuChange={setMenu} />
 }
 
 function MenuEditor({ menu, onMenuChange }) {
-  const { sections, saveLayout, resetOrder, adminFolders, saveAdminLayout, resetAdminLayout, createCustomPage, customPages } =
-    useNavigationOrder()
+  const {
+    djSections,
+    influencerSections,
+    creatorConfigReady,
+    saveLayout,
+    resetOrder,
+    adminFolders,
+    saveAdminLayout,
+    resetAdminLayout,
+    createCustomPage,
+    customPages,
+  } = useNavigationOrder()
   const { isFeatureEnabled } = useAppConfig()
   const isAdminMenu = menu === MENU_ADMIN
-  const source = isAdminMenu ? adminFolders : sections
+  const source = isAdminMenu ? adminFolders : menu === MENU_INFLUENCER ? influencerSections : djSections
   const serialize = (list) => (isAdminMenu ? serializeAdminLayout(list) : serializeNavigationLayout(list))
   const sourceKey = useMemo(
     () => JSON.stringify(isAdminMenu ? serializeAdminLayout(source) : serializeNavigationLayout(source)),
@@ -186,7 +197,7 @@ function MenuEditor({ menu, onMenuChange }) {
   const handleSave = async () => {
     setSaving(true)
     if (isAdminMenu) await saveAdminLayout(draft)
-    else await saveLayout(draft)
+    else await saveLayout(menu, draft)
     setSaving(false)
   }
 
@@ -197,8 +208,8 @@ function MenuEditor({ menu, onMenuChange }) {
       await resetAdminLayout()
       return
     }
-    setDraft(resolveNavigationSections(null))
-    await resetOrder()
+    setDraft(resolveNavigationSections(null, getMenuSectionDefinitions(menu)))
+    await resetOrder(menu)
   }
 
   const handleAdd = async (event) => {
@@ -236,11 +247,7 @@ function MenuEditor({ menu, onMenuChange }) {
       <PageHeader
         eyebrow="Admin Studio"
         title="Menu Manager"
-        description={
-          isAdminMenu
-            ? 'Organise the admin sidebar. Rename, reorder and hide folders and pages, and add new custom pages.'
-            : 'Organise the sidebar for every user. Drag folders and pages, rename or hide them, then save.'
-        }
+        description="Sidebar sections can be reordered, renamed or hidden independently for Artist / DJ, Influencer and Admin Studio."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {dirty && (
@@ -249,11 +256,11 @@ function MenuEditor({ menu, onMenuChange }) {
                 Discard
               </button>
             )}
-            <button type="button" onClick={handleReset} className={HEADER_GHOST}>
+            <button type="button" onClick={handleReset} disabled={!isAdminMenu && !creatorConfigReady} className={HEADER_GHOST}>
               <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               Reset to default
             </button>
-            <button type="button" onClick={handleSave} disabled={!dirty || saving} className={HEADER_PRIMARY}>
+            <button type="button" onClick={handleSave} disabled={!dirty || saving || (!isAdminMenu && !creatorConfigReady)} className={HEADER_PRIMARY}>
               <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               {saving ? 'Saving...' : 'Save Changes'}
             </button>
@@ -267,7 +274,8 @@ function MenuEditor({ menu, onMenuChange }) {
           value={menu}
           onChange={onMenuChange}
           options={[
-            { value: MENU_CREATOR, label: 'Creator Menu' },
+            { value: MENU_DJ, label: 'Artist / DJ Menu' },
+            { value: MENU_INFLUENCER, label: 'Influencer Menu' },
             { value: MENU_ADMIN, label: 'Admin Menu' },
           ]}
         />
