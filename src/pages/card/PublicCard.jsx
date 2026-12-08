@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import CardDownloads from '../../components/CardDownloads'
 import CardProfile from '../../components/CardProfile'
+import CardPressFolders from '../../components/CardPressFolders'
 import TextField from '../../components/TextField'
 import { useAdmin } from '../../context/AdminContext'
 import { CURRENCIES, isValidEmail } from '../../lib/bookings'
@@ -10,6 +11,7 @@ import { normalizeSlug } from '../../lib/brandKit'
 import { toAdminCardOwner } from '../../lib/adminCard'
 import { sendBookingEmail } from '../../lib/bookingEmail'
 import { fetchCardOwner, fetchUpcomingGigCount, submitBookingEnquiry, useCardMedia } from '../../lib/publicCard'
+import { fetchPublicPressFolders } from '../../lib/pressFolders'
 
 const EMPTY_FORM = {
   clientName: '',
@@ -166,6 +168,7 @@ export default function PublicCard() {
   const [outcome, setOutcome] = useState(null)
   const [formKey, setFormKey] = useState(0)
   const [lookup, setLookup] = useState({ slug: null, owner: null })
+  const [pressFolders, setPressFolders] = useState([])
   const [upcomingCount, setUpcomingCount] = useState(0)
 
   const slug = normalizeSlug(username)
@@ -186,6 +189,20 @@ export default function PublicCard() {
   const lookedUp = !isOfficial && lookup.slug === slug
   const fetchedOwner = lookedUp ? lookup.owner : null
   const ownerId = fetchedOwner?.id ?? null
+
+  useEffect(() => {
+    if (!ownerId) {
+      setPressFolders([])
+      return undefined
+    }
+    let cancelled = false
+    fetchPublicPressFolders(ownerId).then((folders) => {
+      if (!cancelled) setPressFolders(folders)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [ownerId])
 
   useEffect(() => {
     if (!ownerId) return undefined
@@ -236,6 +253,8 @@ export default function PublicCard() {
         />
 
         {!isOfficial && <CardDownloads owner={owner} media={media} />}
+
+        {pressFolders.length > 0 && <CardPressFolders owner={owner} folders={pressFolders} />}
 
         {supportContact && (
           <section className="glass rounded-3xl p-6 md:p-8">

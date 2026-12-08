@@ -1,14 +1,17 @@
 import { useState } from 'react'
-import { Check, Download, Maximize2, Trash2, Upload } from 'lucide-react'
+import { Check, Download, Maximize2, Trash2, Upload, Plus } from 'lucide-react'
 import GlassCard from '../../components/GlassCard'
 import MediaOverlay from '../../components/MediaOverlay'
 import PageHeader from '../../components/PageHeader'
 import SaveChangesButton from '../../components/SaveChangesButton'
 import Segmented from '../../components/Segmented'
+import FolderEditorModal from '../../components/FolderEditorModal'
 import { useMedia } from '../../context/MediaContext'
+import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { useSaveAction } from '../../hooks/useSaveAction'
-import { BUTTON_GHOST } from '../../lib/classes'
+import { usePressFolders } from '../../hooks/usePressFolders'
+import { BUTTON_GHOST, BUTTON_PRIMARY } from '../../lib/classes'
 import {
   PHOTO_ACCEPT_TYPES,
   PHOTO_CATEGORIES,
@@ -24,13 +27,17 @@ const ICON_BUTTON =
   'flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-black/40 text-white transition hover:bg-white hover:text-zinc-950'
 
 export default function UploadPress() {
+  const { currentUser } = useAuth()
   const { pressMedia, pressKit, addPressPhotos, updatePressPhoto, deletePressPhoto, togglePressKitPhoto, saveMedia, mediaDirty } = useMedia()
   const { notify } = useToast()
+  const { folders, refetch: refetchFolders } = usePressFolders(currentUser?.id)
   const [uploadCategory, setUploadCategory] = useState(PHOTO_CATEGORIES[0])
   const [filter, setFilter] = useState('All')
   const [isDragging, setIsDragging] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
   const [lightboxId, setLightboxId] = useState(null)
+  const [folderEditorOpen, setFolderEditorOpen] = useState(false)
+  const [editingFolder, setEditingFolder] = useState(null)
 
   const selectedIds = pressKit.selectedImageIds
   const visiblePhotos = filter === 'All' ? pressMedia : pressMedia.filter((photo) => photo.category === filter)
@@ -50,7 +57,6 @@ export default function UploadPress() {
     setIsProcessing(true)
     try {
       const photos = []
-      // Sequential processing keeps memory use low for large batches.
       for (const file of accepted) {
         const image = await readPressPhoto(file)
         photos.push({ name: file.name, category: uploadCategory, ...image })
@@ -87,12 +93,35 @@ export default function UploadPress() {
     notify(`${photo.name} removed`, 'info')
   }
 
+  const handleCopyShareLink = async (folderId) => {
+    if (!folderId) {
+      notify('Folder not yet created. Save it first.', 'error')
+      return
+    }
+    const folder = folders.find((f) => f.id === folderId)
+    if (!folder) return
+
+    const shareUrl = `${window.location.origin}/card/${currentUser.username}/gallery/${folder.slug}`
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      notify('Share link copied to clipboard')
+    } catch {
+      notify('Could not copy the link. Copy it from the address bar.', 'error')
+    }
+  }
+
+  const handleFolderSave = async (savedFolder) => {
+    setFolderEditorOpen(false)
+    setEditingFolder(null)
+    await refetchFolders()
+  }
+
   return (
     <>
       <PageHeader
         eyebrow="Media Kit & Press"
         title="Upload Press Media"
-        description="Add press shots, live photos and brand imagery. Selected photos flow into your press kit."
+        description="Add press shots, live photos and brand imagery. Create folders to organize event galleries."
         actions={saveButton}
       />
 
@@ -133,6 +162,88 @@ export default function UploadPress() {
           </div>
         </div>
       </GlassCard>
+
+      {/* Press Folders Section */}
+      {folders.length > 0 && (
+        <div className="mb-6">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-white">Press Galleries</h3>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingFolder(null)
+                setFolderEditorOpen(true)
+              }}
+              className={BUTTON_PRIMARY}
+            >
+              <Plus className="h-4 w-4" />
+              New Folder
+            </button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {folders.map((folder) => (
+              <div
+                key={folder.id}
+                className="group relative overflow-hidden rounded-xl border border-white/10 bg-black/20 backdrop-blur-sm p-3 hover:border-white/20 transition"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-medium text-white truncate">{folder.title}</h4>
+                    {folder.description && (
+                      <p className="text-xs text-zinc-400 truncate">{folder.description}</p>
+                    )}
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                    folder.show_on_card
+                      ? 'bg-green-500/20 text-green-300'
+                      : 'bg-zinc-600/20 text-zinc-400'
+                  }`}>
+                    {folder.show_on_card ? 'Public' : 'Private'}
+                  </span>
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingFolder(folder)
+                      setFolderEditorOpen(true)
+                    }}
+                    className="text-xs text-blue-300 hover:text-blue-200"
+                  >
+                    Edit
+                  </button>
+                  {folder.show_on_card && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyShareLink(folder.id)}
+                      className="text-xs text-zinc-400 hover:text-zinc-200"
+                    >
+                      Copy Link
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Add Folder Button (if no folders exist) */}
+      {folders.length === 0 && (
+        <div className="mb-6">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingFolder(null)
+              setFolderEditorOpen(true)
+            }}
+            className={`${BUTTON_PRIMARY} w-full`}
+          >
+            <Plus className="h-4 w-4" />
+            Create Your First Press Gallery Folder
+          </button>
+        </div>
+      )}
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Segmented label="Filter by category" options={FILTER_OPTIONS} value={filter} onChange={setFilter} />
@@ -222,6 +333,21 @@ export default function UploadPress() {
             {lightboxPhoto.name} · {lightboxPhoto.category}
           </p>
         </MediaOverlay>
+      )}
+
+      {/* Folder Editor Modal */}
+      {folderEditorOpen && (
+        <FolderEditorModal
+          userId={currentUser?.id}
+          folder={editingFolder}
+          onSave={handleFolderSave}
+          onCancel={() => {
+            setFolderEditorOpen(false)
+            setEditingFolder(null)
+          }}
+          onCopyLink={handleCopyShareLink}
+          pressPhotos={pressMedia}
+        />
       )}
 
       <div className="mt-6 flex justify-end">{saveButton}</div>

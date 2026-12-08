@@ -34,6 +34,7 @@ import BrandContacts from './pages/campaigns/BrandContacts'
 import BookingInbox from './pages/notifications/BookingInbox'
 import SystemUpdates from './pages/notifications/SystemUpdates'
 import PublicCard from './pages/card/PublicCard'
+import PublicGallery from './pages/card/PublicGallery'
 import Login from './pages/auth/Login'
 import SignUp from './pages/auth/SignUp'
 import UserManagement from './pages/admin/UserManagement'
@@ -96,6 +97,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<SignUp />} />
       <Route path="/card/:username" element={<PublicCard />} />
+      <Route path="/card/:username/gallery/:slug" element={<PublicGallery />} />
       <Route
         element={
           <RequireAuth>
