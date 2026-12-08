@@ -31,7 +31,7 @@ export default function HolographicMemberCard({ user, isDJ, isVerified }) {
         />
       ) : (
         <div
-          className={`relative z-10 flex h-full w-full items-center justify-center rounded-full border-2 border-white/20 bg-gradient-to-br from-accent/50 to-midnight-950 font-display font-bold text-white shadow-lg ${initialsClass}`}
+          className={`relative z-10 flex h-full w-full items-center justify-center rounded-full border-2 border-white/20 bg-gradient-to-br from-white/15 to-zinc-950 font-display font-bold text-white shadow-lg ${initialsClass}`}
         >
           {initials}
         </div>
@@ -39,7 +39,7 @@ export default function HolographicMemberCard({ user, isDJ, isVerified }) {
       <div
         className="absolute inset-0 rounded-full blur-xl opacity-50"
         style={{
-          background: 'radial-gradient(circle, rgb(var(--byom-accent-rgb) / 0.3) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, rgba(255,255,255,0.10) 0%, transparent 70%)',
         }}
       />
     </div>
@@ -48,7 +48,7 @@ export default function HolographicMemberCard({ user, isDJ, isVerified }) {
   return (
     <div className="mb-6">
       <article
-          className="relative overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/80 backdrop-blur-xl"
+          className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#111113]/85 backdrop-blur-xl"
           style={{
             boxShadow: '0 20px 60px -20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08)',
           }}
@@ -66,7 +66,7 @@ export default function HolographicMemberCard({ user, isDJ, isVerified }) {
               className="hero-chrome-ribbon absolute inset-0 mix-blend-screen"
               style={{
                 backgroundImage:
-                  'linear-gradient(125deg, transparent 15%, rgba(255,255,255,0.14) 32%, rgb(var(--byom-accent-rgb) / 0.24) 48%, rgba(168, 85, 247, 0.16) 62%, rgba(56, 189, 248, 0.16) 74%, transparent 88%)',
+                  'linear-gradient(125deg, transparent 15%, rgba(255,255,255,0.08) 32%, rgba(255,255,255,0.12) 48%, rgba(255,255,255,0.04) 66%, rgba(255,255,255,0.08) 74%, transparent 88%)',
                 backgroundSize: '240% 240%',
               }}
             />
@@ -92,10 +92,7 @@ export default function HolographicMemberCard({ user, isDJ, isVerified }) {
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 opacity-20"
             style={{
-              background: `linear-gradient(135deg, 
-                rgb(var(--byom-accent-rgb) / 0.1) 0%, 
-                rgba(139, 92, 246, 0.05) 50%, 
-                rgba(16, 185, 129, 0.1) 100%)`,
+              background: 'linear-gradient(135deg, rgba(255,255,255,0.035) 0%, transparent 50%, rgba(255,255,255,0.025) 100%)',
             }}
           />
 
@@ -131,7 +128,7 @@ export default function HolographicMemberCard({ user, isDJ, isVerified }) {
             <div className="flex justify-end">
               <Link
                 to="/overview/card-snapshot"
-                className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm font-semibold text-accent transition-colors hover:border-accent/50 hover:bg-accent/15"
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-semibold text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/[0.09]"
               >
                 Open Card
                 <ArrowRight className="h-4 w-4" />
@@ -177,7 +174,7 @@ export default function HolographicMemberCard({ user, isDJ, isVerified }) {
               {/* Open Card button */}
               <Link
                 to="/overview/card-snapshot"
-                className="mt-2 inline-flex items-center gap-2 rounded-xl border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm font-semibold text-accent transition-colors hover:border-accent/50 hover:bg-accent/15"
+                className="mt-2 inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-semibold text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/[0.09]"
               >
                 Open Card
                 <ArrowRight className="h-4 w-4" />

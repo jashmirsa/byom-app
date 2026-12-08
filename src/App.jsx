@@ -35,6 +35,7 @@ import BookingInbox from './pages/notifications/BookingInbox'
 import SystemUpdates from './pages/notifications/SystemUpdates'
 import PublicCard from './pages/card/PublicCard'
 import PublicGallery from './pages/card/PublicGallery'
+import PublicEpk from './pages/card/PublicEpk'
 import Login from './pages/auth/Login'
 import SignUp from './pages/auth/SignUp'
 import UserManagement from './pages/admin/UserManagement'
@@ -98,6 +99,7 @@ export default function App() {
       <Route path="/signup" element={<SignUp />} />
       <Route path="/card/:username" element={<PublicCard />} />
       <Route path="/card/:username/gallery/:slug" element={<PublicGallery />} />
+      <Route path="/epk/:username" element={<PublicEpk />} />
       <Route
         element={
           <RequireAuth>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeftRight, LogOut, PanelLeftClose, PanelLeftOpen, Shield, X } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, Shield, X } from 'lucide-react'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import ProfileMenu from './ProfileMenu'
 import { useAccount } from '../context/AccountContext'
@@ -125,8 +125,16 @@ export default function AppShell() {
             className="w-full"
             onNavigate={() => setMobileOpen(false)}
             editProfileTo={isAdminWorkspace ? '/admin/profile' : '/account/my-card'}
-            editProfileLabel={isAdminWorkspace ? 'Edit Admin Profile' : 'Edit Profile'}
+            editProfileLabel={isAdminWorkspace ? 'Admin Profile' : 'My Card / Profile Settings'}
             viewProfileTo={isAdminWorkspace ? `/card/${adminCard.slug}` : '/account/my-card'}
+            name={isAdminWorkspace ? profile.displayName : brandKit.displayName}
+            handle={isAdminWorkspace ? profile.username : brandKit.username}
+            roleLabel={isAdminWorkspace ? profile.roleLabel : isDJ ? ACCOUNT_TYPE_LABELS.dj : ACCOUNT_TYPE_LABELS.influencer}
+            isAdmin={isAdmin}
+            isAdminWorkspace={isAdminWorkspace}
+            switchLabel={switchLabel}
+            onSwitch={() => handleSwitch(isAdminWorkspace ? WORKSPACES.PERSONAL : WORKSPACES.ADMIN)}
+            onSignOut={handleSignOut}
           >
           <div
             className={`flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-2 transition hover:bg-white/[0.06] ${
@@ -134,8 +142,8 @@ export default function AppShell() {
             }`}
           >
             {isAdminWorkspace ? (
-              adminCard.profilePicture ? (
-                <img src={adminCard.profilePicture} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+              (profile.avatarUrl || adminCard.profilePicture) ? (
+                <img src={profile.avatarUrl || adminCard.profilePicture} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
               ) : (
                 <div
                   aria-hidden="true"
@@ -161,8 +169,8 @@ export default function AppShell() {
             {!collapsed && (
               <div className="min-w-0">
                 <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-white">
-                  <span className="truncate">{isAdminWorkspace ? adminCard.displayName : brandKit.displayName}</span>
-                  {isAdminWorkspace && adminCard.verified && <VerifiedBadge className="h-3.5 w-3.5 shrink-0" />}
+                  <span className="truncate">{isAdminWorkspace ? profile.displayName : brandKit.displayName}</span>
+                  {isAdminWorkspace && profile.verified && <VerifiedBadge className="h-3.5 w-3.5 shrink-0" />}
                   {isVerified && !isAdminWorkspace && <VerifiedBadge className="h-3.5 w-3.5 shrink-0" />}
                 </p>
                 <p className="truncate text-[11px] text-zinc-400">
@@ -172,35 +180,6 @@ export default function AppShell() {
             )}
           </div>
           </ProfileMenu>
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => handleSwitch(isAdminWorkspace ? WORKSPACES.PERSONAL : WORKSPACES.ADMIN)}
-              aria-label={switchLabel}
-              title={collapsed ? switchLabel : undefined}
-              className={`flex w-full items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-white/[0.06] hover:text-white ${
-                collapsed ? 'justify-center' : ''
-              }`}
-            >
-              {isAdminWorkspace ? (
-                <ArrowLeftRight className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <Shield className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              )}
-              {!collapsed && <span className="truncate">{switchLabel}</span>}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handleSignOut}
-            aria-label="Sign out"
-            className={`flex w-full items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium tracking-wide text-zinc-300 uppercase transition hover:bg-white/[0.06] hover:text-white ${
-              collapsed ? 'justify-center' : ''
-            }`}
-          >
-            <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            {!collapsed && 'Sign out'}
-          </button>
         </div>
       </aside>
 
@@ -217,7 +196,13 @@ export default function AppShell() {
             )}
           </div>
         )}
-        <MobileHeader />
+        <MobileHeader
+          isAdmin={isAdmin}
+          isAdminWorkspace={isAdminWorkspace}
+          switchLabel={switchLabel}
+          onSwitch={() => handleSwitch(isAdminWorkspace ? WORKSPACES.PERSONAL : WORKSPACES.ADMIN)}
+          onSignOut={handleSignOut}
+        />
         <TopBar onMenu={() => setMobileOpen(true)} />
 
         <main className="mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-12">
@@ -232,7 +217,6 @@ export default function AppShell() {
         isAdmin={isAdmin}
         switchLabel={switchLabel}
         onSwitch={() => handleSwitch(isAdminWorkspace ? WORKSPACES.PERSONAL : WORKSPACES.ADMIN)}
-        onSignOut={handleSignOut}
       />
     </div>
   )

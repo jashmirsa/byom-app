@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { IdCard, Settings, ShieldCheck, UserRound } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { ArrowLeftRight, IdCard, LogOut, Settings, Shield, ShieldCheck, UserRound } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
 import LoginSecurityModal from './LoginSecurityModal'
 
 const MENU_LINK =
-  'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-zinc-200 transition hover:bg-white/[0.06] hover:text-white'
+  'flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-normal whitespace-nowrap text-zinc-200 transition hover:bg-white/[0.06] hover:text-white'
 
 // Profile trigger with a popover: Edit/View profile, App Settings, and Login & Security.
 export default function ProfileMenu({
@@ -18,18 +18,28 @@ export default function ProfileMenu({
   editProfileTo = '/account/my-card',
   editProfileLabel = 'Edit Profile',
   viewProfileTo = '/account/my-card',
+  name = '',
+  handle = '',
+  roleLabel = '',
+  isAdmin = false,
+  isAdminWorkspace = false,
+  switchLabel = 'Switch workspace',
+  onSwitch,
+  onSignOut,
 }) {
-  const [open, setOpen] = useState(false)
+  const [openPath, setOpenPath] = useState(null)
   const [securityOpen, setSecurityOpen] = useState(false)
   const rootRef = useRef(null)
+  const { pathname } = useLocation()
+  const open = openPath === pathname
 
   useEffect(() => {
     if (!open) return undefined
     const handlePointer = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false)
+      if (!rootRef.current?.contains(event.target)) setOpenPath(null)
     }
     const handleKey = (event) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') setOpenPath(null)
     }
     document.addEventListener('pointerdown', handlePointer)
     document.addEventListener('keydown', handleKey)
@@ -40,7 +50,7 @@ export default function ProfileMenu({
   }, [open])
 
   const close = () => {
-    setOpen(false)
+    setOpenPath(null)
     onNavigate?.()
   }
 
@@ -52,7 +62,7 @@ export default function ProfileMenu({
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={triggerLabel}
-          onClick={() => setOpen((current) => !current)}
+          onClick={() => setOpenPath((current) => (current === pathname ? null : pathname))}
           className={triggerClassName}
         >
           {children}
@@ -61,34 +71,69 @@ export default function ProfileMenu({
         {open && (
           <div
             role="menu"
-            className={`absolute z-50 w-60 rounded-2xl border border-white/10 bg-midnight-950/95 p-2 shadow-2xl backdrop-blur-xl ${
+            className={`absolute z-50 max-h-[calc(100dvh-5rem)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-white/15 bg-[#0e0e11]/95 p-2.5 shadow-2xl shadow-black/80 backdrop-blur-2xl ${
               placement === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
             } ${align === 'right' ? 'right-0' : 'left-0'}`}
           >
+            <div className="mb-1.5 border-b border-white/10 px-2.5 py-2.5">
+              <p className="truncate font-display text-xs font-semibold tracking-wider text-white">{name}</p>
+              {handle && <p className="mt-1 truncate text-[11px] text-zinc-400">@{handle.replace(/^@/, '')}</p>}
+              <span className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-300">
+                {isAdminWorkspace && <Shield className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />}
+                <span className="truncate">{roleLabel}</span>
+              </span>
+            </div>
             <Link role="menuitem" to={editProfileTo} onClick={close} className={MENU_LINK}>
-              <UserRound className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+              <UserRound className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={1.75} aria-hidden="true" />
               {editProfileLabel}
             </Link>
             <Link role="menuitem" to={viewProfileTo} onClick={close} className={MENU_LINK}>
-              <IdCard className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+              <IdCard className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={1.75} aria-hidden="true" />
               View Profile
             </Link>
             <Link role="menuitem" to="/account/settings" onClick={close} className={MENU_LINK}>
-              <Settings className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+              <Settings className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={1.75} aria-hidden="true" />
               App Settings
             </Link>
-            <div className="my-1 border-t border-white/10" />
+            <div className="my-1.5 border-t border-white/10" />
             <button
               type="button"
               role="menuitem"
               onClick={() => {
-                setOpen(false)
+                setOpenPath(null)
                 setSecurityOpen(true)
               }}
               className={MENU_LINK}
             >
-              <ShieldCheck className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={1.75} aria-hidden="true" />
               Login &amp; Security
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  close()
+                  onSwitch?.()
+                }}
+                className={MENU_LINK}
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={1.75} aria-hidden="true" />
+                <span className="whitespace-nowrap">{switchLabel}</span>
+              </button>
+            )}
+            <div className="my-1.5 border-t border-white/10" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close()
+                onSignOut?.()
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-normal whitespace-nowrap text-rose-300 transition hover:bg-rose-500/10 hover:text-rose-200"
+            >
+              <LogOut className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              Sign Out
             </button>
           </div>
         )}

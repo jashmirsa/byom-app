@@ -12,6 +12,7 @@ import { ACCOUNT_TYPES, useAccount } from '../../context/AccountContext'
 import { useAdmin } from '../../context/AdminContext'
 import { useMedia } from '../../context/MediaContext'
 import { useToast } from '../../context/ToastContext'
+import { useAuth } from '../../context/AuthContext'
 import { useSaveAction } from '../../hooks/useSaveAction'
 import { BUTTON_GHOST, BUTTON_PRIMARY, FIELD_INPUT } from '../../lib/classes'
 import {
@@ -27,8 +28,6 @@ import {
 } from '../../lib/media'
 import { downloadPressKitPdf } from '../../lib/pressKitPdf'
 import { exportCardAsImage } from '../../lib/exportCardAsImage'
-
-const PUBLIC_KIT_HOST = 'byom.pianoland.co.za/epk/'
 
 // Keeps raw text while typing so commas and spaces are not stripped mid-entry.
 function TagEditor({ label, placeholder, initialTags, onCommit }) {
@@ -48,6 +47,7 @@ function TagEditor({ label, placeholder, initialTags, onCommit }) {
 }
 
 export default function PressKit() {
+  const { currentUser } = useAuth()
   const { accountType, isDJ, isVerified, brandKit } = useAccount()
   const { settings } = useAdmin()
   const pdfEnabled = settings.toggles.pdfExports
@@ -61,7 +61,7 @@ export default function PressKit() {
   const selectedIds = pressKit.selectedImageIds
   const selectedPhotos = selectedIds.map((id) => pressMedia.find((photo) => photo.id === id)).filter(Boolean)
   const featuredMixes = isDJ && pressKit.showFeaturedMixes ? youtubeMixes.filter((mix) => mix.featured) : []
-  const publicLink = `${PUBLIC_KIT_HOST}${slugify(pressKit.displayName) || 'artist'}`
+  const publicLink = `${window.location.origin}/epk/${currentUser?.brandKit?.username || slugify(pressKit.displayName) || 'artist'}`
   const highlights = pressKit.highlights[role] ?? []
 
   const pressSave = useSaveAction(saveMedia, mediaDirty)
@@ -105,7 +105,7 @@ export default function PressKit() {
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(`https://${publicLink}`)
+      await navigator.clipboard.writeText(publicLink)
       notify('Public kit link copied')
     } catch {
       notify('Could not copy the link', 'error')
@@ -380,8 +380,9 @@ export default function PressKit() {
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={copyLink} className={BUTTON_GHOST}>
               <Copy className="h-4 w-4" />
-              Copy public kit link
+              Copy EPK Link
             </button>
+            <a href={publicLink} target="_blank" rel="noreferrer" className={BUTTON_GHOST}>Open Public EPK</a>
             <button type="button" onClick={exportPdf} disabled={isExporting || !pdfEnabled} className={BUTTON_PRIMARY}>
               <Download className="h-4 w-4" />
               {isExporting ? 'Building PDF...' : 'Download press kit PDF'}

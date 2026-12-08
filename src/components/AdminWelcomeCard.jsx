@@ -42,7 +42,7 @@ export default function AdminWelcomeCard() {
 
   return (
     <article
-      className="relative mb-6 overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/80 backdrop-blur-xl"
+      className="relative mb-6 overflow-hidden rounded-3xl border border-white/10 bg-[#111113]/85 backdrop-blur-xl"
       style={{ boxShadow: '0 20px 60px -20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08)' }}
     >
       {/* Chrome base, drifting ribbon and brushed grain (same treatment as the member card) */}
@@ -58,7 +58,7 @@ export default function AdminWelcomeCard() {
           className="hero-chrome-ribbon absolute inset-0 mix-blend-screen"
           style={{
             backgroundImage:
-              'linear-gradient(125deg, transparent 15%, rgba(255,255,255,0.14) 32%, rgb(var(--byom-accent-rgb) / 0.24) 48%, rgba(168, 85, 247, 0.16) 62%, rgba(56, 189, 248, 0.16) 74%, transparent 88%)',
+              'linear-gradient(125deg, transparent 15%, rgba(255,255,255,0.08) 32%, rgba(255,255,255,0.12) 48%, rgba(255,255,255,0.04) 66%, rgba(255,255,255,0.08) 74%, transparent 88%)',
             backgroundSize: '240% 240%',
           }}
         />
@@ -76,10 +76,7 @@ export default function AdminWelcomeCard() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-20"
         style={{
-          background: `linear-gradient(135deg,
-            rgb(var(--byom-accent-rgb) / 0.1) 0%,
-            rgba(139, 92, 246, 0.05) 50%,
-            rgba(16, 185, 129, 0.1) 100%)`,
+          background: 'linear-gradient(135deg, rgba(255,255,255,0.035) 0%, transparent 50%, rgba(255,255,255,0.025) 100%)',
         }}
       />
       <div
@@ -100,14 +97,14 @@ export default function AdminWelcomeCard() {
                 className="relative z-10 h-full w-full rounded-full border-2 border-white/20 object-cover shadow-lg"
               />
             ) : (
-              <div className="relative z-10 flex h-full w-full items-center justify-center rounded-full border-2 border-white/20 bg-gradient-to-br from-accent/50 to-midnight-950 font-display text-2xl font-bold text-white shadow-lg">
+              <div className="relative z-10 flex h-full w-full items-center justify-center rounded-full border-2 border-white/20 bg-gradient-to-br from-white/15 to-zinc-950 font-display text-2xl font-bold text-white shadow-lg">
                 {initials}
               </div>
             )}
             <div
               aria-hidden="true"
               className="absolute inset-0 rounded-full opacity-50 blur-xl"
-              style={{ background: 'radial-gradient(circle, rgb(var(--byom-accent-rgb) / 0.3) 0%, transparent 70%)' }}
+              style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.10) 0%, transparent 70%)' }}
             />
           </div>
 
@@ -150,13 +147,13 @@ export default function AdminWelcomeCard() {
                 <Link
                   key={id}
                   to={path}
-                  className="group flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-accent/40 hover:bg-white/[0.08] hover:text-white"
+                  className="group flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    {Icon && <Icon className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />}
+                    {Icon && <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={1.75} aria-hidden="true" />}
                     <span className="truncate">{label}</span>
                   </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-zinc-500 transition group-hover:text-accent" strokeWidth={1.75} aria-hidden="true" />
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-zinc-500 transition group-hover:text-zinc-200" strokeWidth={1.75} aria-hidden="true" />
                 </Link>
               ))}
             </div>

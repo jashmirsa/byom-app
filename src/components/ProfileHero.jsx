@@ -6,7 +6,7 @@ import { useNavigationOrder } from '../context/NavigationOrderContext'
 import { profile } from '../data/mockData'
 import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 
-export const SHARE_LINK = `https://byom.pianoland.co.za/${profile.username}`
+export const SHARE_LINK = `${window.location.origin}/card/${profile.username}`
 
 export default function ProfileHero() {
   const { isDJ } = useAccount()

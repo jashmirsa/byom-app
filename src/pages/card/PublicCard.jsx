@@ -248,7 +248,6 @@ export default function PublicCard() {
           owner={owner}
           upcomingCount={upcomingCount}
           featuredMixes={featuredMixes}
-          pressWebsite={isOfficial ? '' : (media?.pressKit.links.website ?? '')}
           roleLabel={isOfficial ? 'Official' : undefined}
         />
 

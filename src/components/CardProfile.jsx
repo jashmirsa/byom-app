@@ -5,6 +5,7 @@ import { BUTTON_GHOST } from '../lib/classes'
 import { DEFAULT_CARD_VISIBILITY, SOCIAL_LINK_FIELDS } from '../lib/brandKit'
 import { toHref } from '../lib/media'
 import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
+import { Link } from 'react-router-dom'
 
 function Avatar({ src, initials }) {
   if (src) return <img src={src} alt="" className="h-20 w-20 rounded-full object-cover ring-4 ring-[#09090B] sm:h-24 sm:w-24" />
@@ -16,7 +17,7 @@ function Avatar({ src, initials }) {
 }
 
 // Shared card body for /card/:username and the admin Card Inspector. Renders only from the owner's own record.
-export default function CardProfile({ owner, upcomingCount, featuredMixes, pressWebsite, roleLabel: roleOverride }) {
+export default function CardProfile({ owner, upcomingCount, featuredMixes, roleLabel: roleOverride }) {
   const { brandKit } = owner
   const cardVisibility = { ...DEFAULT_CARD_VISIBILITY, ...owner.cardVisibility }
   const isDJ = owner.accountType === ACCOUNT_TYPES.DJ
@@ -67,10 +68,10 @@ export default function CardProfile({ owner, upcomingCount, featuredMixes, press
 
         {(cardVisibility.socialLinks || cardVisibility.pressKit) && (
           <div className="flex flex-wrap gap-2">
-            {cardVisibility.pressKit && pressWebsite && (
-              <a href={toHref(pressWebsite)} target="_blank" rel="noreferrer" className={BUTTON_GHOST}>
+            {cardVisibility.pressKit && brandKit.username && (
+              <Link to={`/epk/${encodeURIComponent(brandKit.username)}`} className={BUTTON_GHOST}>
                 Press kit
-              </a>
+              </Link>
             )}
             {cardVisibility.socialLinks &&
               socialLinks.map((field) => (

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeftRight, CalendarDays, Clapperboard, House, LogOut, Menu, Receipt, X } from 'lucide-react'
+import { CalendarDays, Clapperboard, House, Menu, Receipt, X } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAccount } from '../context/AccountContext'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
@@ -69,7 +69,7 @@ function SheetGroup({ label, children }) {
   )
 }
 
-export default function MobileTabBar({ isAdminWorkspace, isAdmin, switchLabel, onSwitch, onSignOut }) {
+export default function MobileTabBar({ isAdminWorkspace }) {
   const { pathname } = useLocation()
   const { isDJ } = useAccount()
   const { sidebarSections: sections, resolvePath } = useNavigationOrder()
@@ -164,32 +164,6 @@ export default function MobileTabBar({ isAdminWorkspace, isAdmin, switchLabel, o
             )
           })}
 
-          <SheetGroup label="Account">
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  close()
-                  onSwitch()
-                }}
-                className={sheetItemClass(false)}
-              >
-                <ArrowLeftRight className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span className="truncate">{switchLabel}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                close()
-                onSignOut()
-              }}
-              className={`${sheetItemClass(false)} text-rose-300 hover:text-rose-200`}
-            >
-              <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span className="truncate">Sign out</span>
-            </button>
-          </SheetGroup>
         </Sheet>
       )}
     </>

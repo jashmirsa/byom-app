@@ -177,7 +177,6 @@ export default function AdminProfile() {
             owner={toAdminCardOwner(previewCard)}
             upcomingCount={0}
             featuredMixes={[]}
-            pressWebsite=""
             roleLabel="Official"
           />
           <p className="text-xs text-zinc-500">

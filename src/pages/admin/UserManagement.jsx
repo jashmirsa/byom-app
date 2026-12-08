@@ -287,7 +287,6 @@ export default function UserManagement() {
               owner={inspected}
               upcomingCount={upcomingCount}
               featuredMixes={featuredMixes}
-              pressWebsite={pressKit.links.website}
             />
             <CardDownloads owner={inspected} media={inspectedMedia} />
           </div>

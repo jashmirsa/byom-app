@@ -39,7 +39,7 @@ async function cropToCover(src, width, height) {
   return canvas.toDataURL('image/jpeg', 0.9)
 }
 
-export async function downloadPressKitPdf({ kit, role, photos, mixes, verified = false, logo = '' }) {
+export async function downloadPressKitPdf({ kit, role, photos, mixes, verified = false, logo = '', mediaOnly = false }) {
   const { jsPDF } = await import('jspdf')
   const palette = PALETTES[kit.theme] ?? PALETTES.dark
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
@@ -152,7 +152,7 @@ export async function downloadPressKitPdf({ kit, role, photos, mixes, verified =
   }
 
   paintPage()
-  if (logo) {
+  if (logo && !mediaOnly) {
     y += drawPdfLogo(doc, logo, { x: MARGIN, y, maxWidth: 200, maxHeight: 56 }) + 18
   }
   const nameY = y
@@ -162,20 +162,22 @@ export async function downloadPressKitPdf({ kit, role, photos, mixes, verified =
     setStyle(36, { bold: true })
     drawVerifiedBadge(doc, MARGIN + doc.getTextWidth(nameLabel) + 22, nameY + 22, 10)
   }
-  writeText(kit.tagline, { size: 13, color: palette.muted, gap: 6 })
-  writeText(`${roleLabel} · ${kit.location}`, { size: 9.5, color: palette.muted, gap: 12 })
+  if (!mediaOnly) {
+    writeText(kit.tagline, { size: 13, color: palette.muted, gap: 6 })
+    writeText(`${roleLabel} · ${kit.location}`, { size: 9.5, color: palette.muted, gap: 12 })
+  }
   doc.setDrawColor(...palette.muted)
   doc.setLineWidth(0.6)
   doc.line(MARGIN, y, pageWidth - MARGIN, y)
   y += 16
 
-  if (kit.shortBio || kit.fullBio) {
+  if (!mediaOnly && (kit.shortBio || kit.fullBio)) {
     sectionTitle('About')
     writeText(kit.shortBio, { size: 14, bold: true, lineHeight: 1.35, gap: 8 })
     writeText(kit.fullBio, { size: 10.5, gap: 4 })
   }
 
-  if (highlights.length) {
+  if (!mediaOnly && highlights.length) {
     sectionTitle('Highlights')
     const columns = 3
     const gap = 10
@@ -196,7 +198,7 @@ export async function downloadPressKitPdf({ kit, role, photos, mixes, verified =
     }
   }
 
-  if (tags.length) {
+  if (!mediaOnly && tags.length) {
     sectionTitle(role === 'dj' ? 'Genres' : 'Content niche')
     writeText(tags.join('   |   '), { size: 10, color: palette.muted })
   }
@@ -206,7 +208,7 @@ export async function downloadPressKitPdf({ kit, role, photos, mixes, verified =
     await drawPressPhotos()
   }
 
-  if (mixes.length) {
+  if (!mediaOnly && mixes.length) {
     sectionTitle('Featured mixes')
     mixes.forEach((mix) => {
       writeText(mix.title, { size: 11, bold: true })
@@ -218,7 +220,7 @@ export async function downloadPressKitPdf({ kit, role, photos, mixes, verified =
   const links = KIT_LINK_FIELDS.map((field) => ({ key: field.key, label: field.label, value: kit.links[field.key]?.trim() })).filter(
     (link) => link.value,
   )
-  if (links.length || kit.bookingEmail) {
+  if (!mediaOnly && (links.length || kit.bookingEmail)) {
     sectionTitle('Links & booking')
     for (const link of links) await writeIconRow(link.key, `${link.label}: ${link.value}`)
     if (kit.bookingEmail) await writeIconRow('email', `Bookings: ${kit.bookingEmail}`)
