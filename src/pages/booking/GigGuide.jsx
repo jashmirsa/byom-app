@@ -14,9 +14,13 @@ import { downloadGigGuidePdf, gigGuideFileName } from '../../lib/gigGuidePdf'
 import { exportCardAsImage } from '../../lib/exportCardAsImage'
 import { uploadIfDataUrl } from '../../lib/sync'
 import { VERIFIED_BADGE_SRC } from '../../lib/verifiedBadge'
-import { isPastGig, sortGigs, formatGigDate } from '../../lib/bookings'
+import { hasGigPassed, sortGigs, formatGigDate } from '../../lib/bookings'
 import { BUTTON_GHOST, BUTTON_PRIMARY, FIELD_INPUT } from '../../lib/classes'
 import { addDays, parseIsoDate, startOfToday, toIsoDate } from '../../lib/format'
+import { withExportClone } from '../../lib/fileDelivery'
+
+// Fixed export width in px, so downloads match on every device regardless of the preview's responsive width.
+const EXPORT_WIDTH = 560
 
 const MODES = [
   { id: 'range', label: 'Date range' },
@@ -138,11 +142,9 @@ export default function GigGuide() {
   const resetFrame = () => updateStyle(DEFAULT_FRAME)
 
   const title = customTitle.trim() || defaultTitle(rangeStart)
-  const upcoming = sortGigs(gigs).filter((gig) => !isPastGig(gig, today))
+  const sortedGigs = sortGigs(gigs)
   const candidates =
-    mode === 'range'
-      ? upcoming.filter((gig) => gig.date >= rangeStart && gig.date <= rangeEnd)
-      : upcoming
+    mode === 'range' ? sortedGigs.filter((gig) => gig.date >= rangeStart && gig.date <= rangeEnd) : sortedGigs
   const included = candidates.filter((gig) => !excludedIds.includes(gig.id))
 
   const toggleGig = (id) => {
@@ -153,11 +155,13 @@ export default function GigGuide() {
     setIsGenerating(true)
     try {
       if (format === 'pdf') {
-        await downloadGigGuidePdf(cardRef.current, title)
+        await withExportClone(cardRef.current, EXPORT_WIDTH, (clone) => downloadGigGuidePdf(clone, title))
         setIsDone(true)
         notify('Gig guide PDF downloaded')
       } else {
-        await exportCardAsImage(cardRef.current, gigGuideFileName(title, 'png'))
+        await withExportClone(cardRef.current, EXPORT_WIDTH, (clone) =>
+          exportCardAsImage(clone, gigGuideFileName(title, 'png')),
+        )
         notify('Gig guide PNG downloaded')
       }
     } catch {
@@ -329,9 +333,12 @@ export default function GigGuide() {
               <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto pr-1">
                 {candidates.map((gig) => {
                   const checked = !excludedIds.includes(gig.id)
+                  const passed = hasGigPassed(gig)
                   return (
                     <li key={gig.id}>
-                      <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/15 bg-white/5 px-4 py-3 transition hover:bg-white/10">
+                      <label
+                        className={`flex cursor-pointer items-center gap-3 rounded-xl border border-white/15 bg-white/5 px-4 py-3 transition hover:bg-white/10 ${passed ? 'opacity-70' : ''}`}
+                      >
                         <input
                           type="checkbox"
                           checked={checked}
@@ -339,7 +346,11 @@ export default function GigGuide() {
                           className="h-4 w-4 accent-white"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block break-words text-sm font-bold text-white uppercase">{gigLabels(gig).primary}</span>
+                          <span
+                            className={`block break-words text-sm font-bold text-white uppercase ${passed ? 'line-through' : ''}`}
+                          >
+                            {gigLabels(gig).primary}
+                          </span>
                           <span className="block text-xs text-zinc-400">{gigLabels(gig).secondary}</span>
                         </span>
                         <span className="shrink-0 text-xs text-zinc-300">{shortDate(gig.date)}</span>
@@ -453,7 +464,11 @@ export default function GigGuide() {
                   const labels = gigLabels(gig)
                   const date = gigDateParts(gig.date)
                   return (
-                    <li key={gig.id} className="flex items-center gap-4 py-3" style={{ borderTop: `1px solid ${RULE}` }}>
+                    <li
+                      key={gig.id}
+                      className={`flex items-center gap-4 py-3 ${hasGigPassed(gig) ? 'line-through opacity-70' : ''}`}
+                      style={{ borderTop: `1px solid ${RULE}` }}
+                    >
                       <div className="flex w-24 shrink-0 flex-col font-['Unbounded']">
                         <span className="text-base leading-none font-bold uppercase" style={{ color: TEXT }}>{date.dayMonth}</span>
                         <span className="mt-1 text-[10px] font-semibold tracking-[0.2em] uppercase" style={{ color: SOFT }}>{date.weekday}</span>

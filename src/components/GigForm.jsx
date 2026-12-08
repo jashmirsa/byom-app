@@ -2,7 +2,7 @@ import { useState } from 'react'
 import FormField from './FormField'
 import FlyerUploader from './FlyerUploader'
 import { BUTTON_GHOST, BUTTON_PRIMARY, FIELD_INPUT } from '../lib/classes'
-import { CURRENCIES, EMPTY_GIG, GIG_STATUSES, validateGig } from '../lib/bookings'
+import { COMPLETED_STATUS, CURRENCIES, EMPTY_GIG, GIG_STATUSES, validateGig } from '../lib/bookings'
 import { uploadMediaFile } from '../lib/storage'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -140,7 +140,7 @@ export default function GigForm({
         <FormField label="Status">
           {(id) => (
             <select id={id} value={values.status} onChange={setField('status')} className={FIELD_INPUT}>
-              {GIG_STATUSES.map((status) => (
+              {[...GIG_STATUSES, ...(values.status === COMPLETED_STATUS ? [COMPLETED_STATUS] : [])].map((status) => (
                 <option key={status} value={status}>
                   {status}
                 </option>

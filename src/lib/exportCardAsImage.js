@@ -2,6 +2,7 @@
  * Exports a DOM element to a pixel-accurate, high-DPI PNG image.
  * Handles CORS-safe image inlining, font readiness, layout expansion, and clean UI filtering.
  */
+import { saveBlob } from './fileDelivery'
 
 /**
  * Converts an image URL to a data: URL by fetching as a blob
@@ -132,7 +133,7 @@ export async function exportCardAsImage(element, filename = 'byom-card.png') {
     throw new Error('No element provided for export')
   }
 
-  const { toPng } = await import('html-to-image')
+  const { toBlob } = await import('html-to-image')
 
   let imageOriginals
   let layoutOriginals
@@ -150,7 +151,7 @@ export async function exportCardAsImage(element, filename = 'byom-card.png') {
     layoutOriginals = expandLayout(element)
 
     // Export with high pixel ratio and dark background
-    const dataUrl = await toPng(element, {
+    const blob = await toBlob(element, {
       pixelRatio: 3,
       cacheBust: true,
       backgroundColor: '#0D0E12',
@@ -162,17 +163,9 @@ export async function exportCardAsImage(element, filename = 'byom-card.png') {
         return true
       },
     })
+    if (!blob) throw new Error('PNG export failed')
 
-    // Trigger download
-    const link = document.createElement('a')
-    link.href = dataUrl
-    link.download = filename
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-
-    // Revoke the URL after a delay to allow the download to start
-    setTimeout(() => URL.revokeObjectURL(dataUrl), 1000)
+    await saveBlob(blob, filename)
   } finally {
     // Always restore original state, even if export failed
     if (imageOriginals) {

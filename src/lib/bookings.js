@@ -39,6 +39,15 @@ export function isPastGig(gig, today = startOfToday()) {
   return parseIsoDate(gig.date) < today
 }
 
+// Stored once a gig's start time has passed; kept out of GIG_STATUSES so it is not offered as a filter or reminder state.
+export const COMPLETED_STATUS = 'Completed'
+
+// True once the gig's start time (local) has passed. A gig without a time counts as passed at the end of its day.
+export function hasGigPassed(gig, now = new Date()) {
+  if (!gig.date) return false
+  return new Date(`${gig.date}T${gig.time || '23:59'}`) <= now
+}
+
 export function matchesGigFilter(gig, filter, today = startOfToday()) {
   if (filter === 'Upcoming') return !isPastGig(gig, today)
   if (filter === 'Past') return isPastGig(gig, today)

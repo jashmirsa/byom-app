@@ -1,4 +1,5 @@
 import { renderElementToCanvas } from './exportCardPng'
+import { saveBlob } from './fileDelivery'
 
 export function gigGuideFileName(title, extension) {
   const slug = title
@@ -16,5 +17,5 @@ export async function downloadGigGuidePdf(element, title) {
   const height = element.offsetHeight
   const doc = new jsPDF({ unit: 'px', format: [width, height], orientation: height > width ? 'portrait' : 'landscape' })
   doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, width, height)
-  doc.save(gigGuideFileName(title, 'pdf'))
+  await saveBlob(doc.output('blob'), gigGuideFileName(title, 'pdf'))
 }

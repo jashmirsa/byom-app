@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { isPromoter, parseBudget } from '../lib/bookings'
+import { COMPLETED_STATUS, hasGigPassed, isPromoter, parseBudget } from '../lib/bookings'
 import { supabase } from '../lib/supabase'
 import { logError, newId } from '../lib/sync'
 import { errorMessage, persistRows } from '../lib/persistRows'
@@ -274,6 +274,34 @@ export function BookingProvider({ children }) {
     setState(committed)
     return { ok: true, state: committed }
   }, [])
+
+  // Marks gigs whose start time has passed as Completed. Runs on load, after gig changes, and once a minute.
+  const completingRef = useRef(false)
+  useEffect(() => {
+    if (!userId || loadError) return undefined
+    const completePassedGigs = async () => {
+      if (completingRef.current) return
+      const current = stateRef.current
+      const passedIds = new Set(
+        current.gigs.filter((gig) => gig.status !== COMPLETED_STATUS && hasGigPassed(gig)).map((gig) => gig.id),
+      )
+      if (passedIds.size === 0) return
+
+      completingRef.current = true
+      try {
+        await commit({
+          ...current,
+          gigs: current.gigs.map((gig) => (passedIds.has(gig.id) ? { ...gig, status: COMPLETED_STATUS } : gig)),
+        })
+      } finally {
+        completingRef.current = false
+      }
+    }
+
+    completePassedGigs()
+    const timer = setInterval(completePassedGigs, 60_000)
+    return () => clearInterval(timer)
+  }, [userId, loadError, state.gigs, commit])
 
   // Each action resolves only after the database confirms the change.
   const addGig = useCallback(

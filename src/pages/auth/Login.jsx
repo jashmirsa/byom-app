@@ -4,8 +4,7 @@ import TextField from '../../components/TextField'
 import { useAdmin } from '../../context/AdminContext'
 import { useAuth } from '../../context/AuthContext'
 import { DEFAULT_PATH } from '../../data/navigation'
-import { BUTTON_GHOST, BUTTON_PRIMARY } from '../../lib/classes'
-import { UNIFIED_ADMIN_EMAIL } from '../../lib/auth'
+import { BUTTON_PRIMARY } from '../../lib/classes'
 import AuthLayout from './AuthLayout'
 
 export default function Login() {
@@ -32,13 +31,6 @@ export default function Login() {
   const handleSubmit = (event) => {
     event.preventDefault()
     signIn(email.trim(), password)
-  }
-
-  // Pre-fills the demo email only. The password is never stored in the app.
-  const handleDemo = () => {
-    setEmail(UNIFIED_ADMIN_EMAIL)
-    setPassword('')
-    setError('')
   }
 
   return (
@@ -78,9 +70,6 @@ export default function Login() {
         )}
         <button type="submit" disabled={submitting} className={`${BUTTON_PRIMARY} w-full`}>
           {submitting ? 'Signing in...' : 'Sign in'}
-        </button>
-        <button type="button" onClick={handleDemo} className={`${BUTTON_GHOST} w-full`}>
-          Quick Demo Access: Jashmir (Admin)
         </button>
       </form>
     </AuthLayout>
