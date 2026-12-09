@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { spawn } from 'node:child_process'
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -9,6 +9,35 @@ let repositoryRoot
 let activeGitProcess = null
 let gitBusy = false
 let mainWindow = null
+
+const PRODUCTION_HOST = 'byom.co.za'
+
+function getTrustedInternalUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl)
+    const isByomHost = url.hostname === PRODUCTION_HOST || url.hostname.endsWith(`.${PRODUCTION_HOST}`)
+    if (isByomHost && ['https:', 'http:'].includes(url.protocol)) {
+      if (app.isPackaged && url.protocol === 'http:') url.protocol = 'https:'
+      return url.href
+    }
+    if (!app.isPackaged && url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname) && url.port === '5173') {
+      return url.href
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+function openExternalUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl)
+    if (!['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol)) return
+    void shell.openExternal(url.href).catch((error) => console.error('Could not open external URL:', error))
+  } catch {
+    // Ignore invalid or unsupported navigation targets.
+  }
+}
 
 async function getRepositoryRoot() {
   if (process.env.BYOM_REPOSITORY_PATH) return process.env.BYOM_REPOSITORY_PATH
@@ -191,8 +220,23 @@ function createWindow() {
   })
   mainWindow = window
 
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    const internalUrl = getTrustedInternalUrl(url)
+    if (internalUrl) void window.loadURL(internalUrl)
+    else openExternalUrl(url)
+    return { action: 'deny' }
+  })
+
+  const handleNavigation = (event, url) => {
+    if (getTrustedInternalUrl(url)) return
+    event.preventDefault()
+    openExternalUrl(url)
+  }
+  window.webContents.on('will-navigate', handleNavigation)
+  window.webContents.on('will-redirect', handleNavigation)
+
   if (app.isPackaged) {
-    window.loadFile(join(electronDir, '..', 'dist', 'index.html'))
+    window.loadURL('https://byom.co.za')
   } else {
     window.loadURL('http://localhost:5173')
   }

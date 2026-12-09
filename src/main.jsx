@@ -1,6 +1,6 @@
 ﻿import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, HashRouter } from 'react-router-dom'
+import { BrowserRouter } from 'react-router-dom'
 import '@fontsource-variable/inter'
 import '@fontsource/unbounded/400.css'
 import '@fontsource/unbounded/500.css'
@@ -8,7 +8,6 @@ import '@fontsource/unbounded/600.css'
 import '@fontsource/unbounded/700.css'
 import './index.css'
 import App from './App.jsx'
-import { isDesktopApp } from './utils/platform'
 import { AccountProvider } from './context/AccountContext.jsx'
 import { AdminProvider } from './context/AdminContext.jsx'
 import { AdminProfileProvider } from './context/AdminProfileContext.jsx'
@@ -23,11 +22,10 @@ import { NavigationOrderProvider } from './context/NavigationOrderContext.jsx'
 import { AppConfigProvider } from './context/AppConfigContext.jsx'
 import { DjPluginProvider } from './context/DjPluginContext.jsx'
 import { DjEngineProvider } from './context/DjEngineContext.jsx'
-
-const Router = isDesktopApp ? HashRouter : BrowserRouter
+import AppUpdateToast from './components/AppUpdateToast'
 
 function DesktopWindowChrome() {
-  if (!isDesktopApp) return null
+  if (typeof window === 'undefined' || !window.electronAPI?.isElectron) return null
   return <>
     <div aria-hidden="true" className="h-9 shrink-0" />
     <div aria-hidden="true" className="fixed inset-x-0 top-0 z-[60] h-9 border-b border-white/[0.06] bg-[#09090b]" style={{ WebkitAppRegion: 'drag' }} />
@@ -36,7 +34,7 @@ function DesktopWindowChrome() {
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <Router>
+    <BrowserRouter>
       <DesktopWindowChrome />
       <AuthProvider>
         <DjPluginProvider>
@@ -53,6 +51,7 @@ createRoot(document.getElementById('root')).render(
                     <NetworkingProvider>
                       <NotificationsProvider>
                         <App />
+                        <AppUpdateToast />
                       </NotificationsProvider>
                     </NetworkingProvider>
                   </MediaProvider>
@@ -67,7 +66,7 @@ createRoot(document.getElementById('root')).render(
                 </DjEngineProvider>
         </DjPluginProvider>
       </AuthProvider>
-    </Router>
+    </BrowserRouter>
   </StrictMode>,
 )
 

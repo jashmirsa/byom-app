@@ -1,5 +1,13 @@
 {
   "appId": "za.co.byom.app",
   "appName": "BYOM",
-  "webDir": "dist"
+  "webDir": "dist",
+  "server": {
+    "url": "https://byom.co.za",
+    "androidScheme": "https",
+    "allowNavigation": [
+      "byom.co.za",
+      "*.byom.co.za"
+    ]
+  }
 }
