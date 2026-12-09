@@ -140,8 +140,9 @@ export default function HomepageStudio() {
       if (saved.heroVideoUrl && saved.heroVideoUrl !== next.heroVideoUrl) await removeHomepageVideo(saved.heroVideoUrl).catch(() => {})
       await reload()
       notify('Homepage published to byom.co.za.', 'success')
-    } catch {
-      notify('The homepage could not be published. Please try again.', 'error')
+    } catch (error) {
+      console.error('Homepage publish failed:', error)
+      notify(error?.message || 'The homepage could not be published. Please try again.', 'error')
     } finally {
       setSaving(false)
     }
@@ -167,6 +168,17 @@ export default function HomepageStudio() {
           <TextField label="Primary button text" value={draft.heroCtaText} onChange={set('heroCtaText')} />
           <TextField label="Primary button link (optional)" placeholder="/download or https://…" value={draft.heroCtaLink} onChange={set('heroCtaLink')} />
           <p className="-mt-2 text-[11px] text-zinc-500">Leave the link empty to start sign-up instead.</p>
+          <TextField label="Secondary button text" value={draft.heroSecondaryCtaText} onChange={set('heroSecondaryCtaText')} />
+          <TextField label="Secondary button link (optional)" placeholder="/card/byom or https://…" value={draft.heroSecondaryCtaLink} onChange={set('heroSecondaryCtaLink')} />
+          <p className="-mt-2 text-[11px] text-zinc-500">Leave the secondary link empty to hide the button.</p>
+        </Section>
+
+        <Section title="Hero showcase card" description="The interactive card on the right side of the hero.">
+          <TextField label="Featured gig title" value={draft.showcaseGigTitle} onChange={set('showcaseGigTitle')} />
+          <TextField label="Featured gig venue & date" value={draft.showcaseGigSubtitle} onChange={set('showcaseGigSubtitle')} />
+          <TextField label="Gig badge / status" placeholder="CONFIRMED or LIVE" value={draft.showcaseGigStatus} onChange={set('showcaseGigStatus')} />
+          <TextField label="Revenue value" value={draft.showcaseRevenue} onChange={set('showcaseRevenue')} />
+          <TextField label="Talent card banner title" value={draft.showcaseTalentTitle} onChange={set('showcaseTalentTitle')} />
         </Section>
 
         <Section title="Background video" description="Plays muted on a loop behind the hero.">

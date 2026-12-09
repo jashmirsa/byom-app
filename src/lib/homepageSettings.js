@@ -1,6 +1,7 @@
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from './supabase'
 
 export const HOMEPAGE_TABLE = 'homepage_settings'
+export const HOMEPAGE_ROW_ID = 1
 export const HOMEPAGE_MEDIA_BUCKET = 'homepage-media'
 export const HOMEPAGE_VIDEO_MAX_BYTES = 50 * 1024 * 1024
 
@@ -19,6 +20,8 @@ export const DEFAULT_HOMEPAGE = {
   heroSubtitle: 'One home for artists, DJs and creators to manage gigs, invoices, revenue, media kits and a live Talent Card that’s ready to share.',
   heroCtaText: 'Get Started Free',
   heroCtaLink: '',
+  heroSecondaryCtaText: 'Explore Official BYOM Card',
+  heroSecondaryCtaLink: '/card/byom',
   heroVideoUrl: '',
   heroVideoOpacity: 60,
   gradientStartColor: '#09090b',
@@ -31,6 +34,11 @@ export const DEFAULT_HOMEPAGE = {
   promoCtaText: 'Learn more',
   promoCtaUrl: '',
   promoAccentColor: '#ffffff',
+  showcaseGigTitle: 'Saturday Night Live',
+  showcaseGigSubtitle: 'Cape Town · 14 Nov',
+  showcaseGigStatus: 'CONFIRMED',
+  showcaseRevenue: 'R 24,800',
+  showcaseTalentTitle: 'Your work, ready to share',
 }
 
 const COLUMN_BY_FIELD = {
@@ -38,6 +46,8 @@ const COLUMN_BY_FIELD = {
   heroSubtitle: 'hero_subtitle',
   heroCtaText: 'hero_cta_text',
   heroCtaLink: 'hero_cta_link',
+  heroSecondaryCtaText: 'secondary_cta_text',
+  heroSecondaryCtaLink: 'secondary_cta_link',
   heroVideoUrl: 'hero_video_url',
   heroVideoOpacity: 'hero_video_opacity',
   gradientStartColor: 'gradient_start_color',
@@ -50,6 +60,11 @@ const COLUMN_BY_FIELD = {
   promoCtaText: 'promo_cta_text',
   promoCtaUrl: 'promo_cta_url',
   promoAccentColor: 'promo_accent_color',
+  showcaseGigTitle: 'showcase_gig_title',
+  showcaseGigSubtitle: 'showcase_gig_subtitle',
+  showcaseGigStatus: 'showcase_gig_status',
+  showcaseRevenue: 'showcase_revenue',
+  showcaseTalentTitle: 'showcase_talent_title',
 }
 
 const percent = (value, fallback) => {
@@ -114,7 +129,7 @@ export function homepageVideoExtension(file) {
 }
 
 export async function fetchHomepageSettings() {
-  const { data, error } = await supabase.from(HOMEPAGE_TABLE).select('*').eq('id', 1).maybeSingle()
+  const { data, error } = await supabase.from(HOMEPAGE_TABLE).select('*').eq('id', HOMEPAGE_ROW_ID).maybeSingle()
   if (error) throw error
   return homepageFromRow(data)
 }
@@ -122,7 +137,7 @@ export async function fetchHomepageSettings() {
 export async function saveHomepageSettings(settings) {
   const { error } = await supabase
     .from(HOMEPAGE_TABLE)
-    .upsert({ id: 1, ...rowFromHomepage(settings), updated_at: new Date().toISOString() })
+    .upsert({ id: HOMEPAGE_ROW_ID, ...rowFromHomepage(settings), updated_at: new Date().toISOString() })
   if (error) throw error
 }
 
