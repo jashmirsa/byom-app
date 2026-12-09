@@ -14,6 +14,51 @@ export const GRADIENT_ANGLES = [
   { value: '135deg', label: 'Diagonal' },
 ]
 
+const LINK = (label, href) => ({ label, href })
+const STEP = (label, title) => ({ label, title, text: '' })
+const CARD = (title, text, eyebrow = '', linkText = '', linkHref = '') => ({ eyebrow, title, text, linkText, linkHref })
+
+export const DEFAULT_HEADER_CONFIG = {
+  navLinks: [LINK('Features', '#features'), LINK('Talent Card', '#talent-card'), LINK('How It Works', '#how-it-works')],
+  ctaButtons: [
+    { label: 'Get the App', href: '/download', style: 'outline' },
+    { label: 'Sign In', href: 'auth:signin', style: 'text' },
+    { label: 'Create Account', href: 'auth:signup', style: 'solid' },
+  ],
+}
+
+export const DEFAULT_FEATURES_SECTION = {
+  eyebrow: 'One connected workspace',
+  title: 'Everything you need to move forward.',
+  subtitle: 'Less admin between you and the next opportunity. Keep your work organized and your profile ready to send.',
+  cards: [
+    CARD('Live Talent Card', 'A shareable profile with your bio, links, press media and a direct route for people to discover BYOM.'),
+    CARD('Booking Planner', 'Keep confirmed gigs, venues, dates and schedules together, ready to check at a glance.'),
+    CARD('Invoices & Revenue', 'Track paid, pending and expected income in ZAR and USD, with invoices that look professional.'),
+    CARD('Media Kit & Press', 'Give promoters quick access to high-resolution photos, your press kit and artist information.'),
+    CARD('Networking & Social Pool', 'Find venues, brands and people across the music and creator community.'),
+    CARD('Your Talent Card, live.', 'One polished link for your bio, socials, press photos and booking enquiries, with the official BYOM card close by.', 'Your public presence', 'See the BYOM card', '/card/byom'),
+  ],
+}
+
+export const DEFAULT_SETUP_SECTION = {
+  eyebrow: 'How it works',
+  title: 'Set up once. Share everywhere.',
+  text: 'Create your account, build your Talent Card and keep the practical side of your creative work in sync. When someone needs your details, send one link.',
+  ctaText: 'Create your free account',
+  ctaLink: 'auth:signup',
+  steps: [STEP('01', 'Create your profile'), STEP('02', 'Organize your work'), STEP('03', 'Share your card')],
+}
+
+export const DEFAULT_FOOTER_CONFIG = {
+  tagline: 'Be Your Own Manager',
+  description: '',
+  copyright: '© 2026 B.Y.O.M. Powered by Pianoland.',
+  navLinks: [LINK('Official BYOM Card', '/card/byom'), LINK('Get the App', '/download'), LINK('Features', '#features'), LINK('Sign In', 'auth:signin'), LINK('Support', 'mailto:support@pianoland.co.za')],
+  legalLinks: [LINK('Privacy', '/privacy'), LINK('Terms', '/terms')],
+  socialLinks: ['Instagram', 'TikTok', 'YouTube', 'X', 'Spotify'].map((label) => LINK(label, '')),
+}
+
 // Shown until the first save, so the public page matches the original hero copy.
 export const DEFAULT_HOMEPAGE = {
   heroTitle: 'Be Your Own\nManager.',
@@ -39,6 +84,17 @@ export const DEFAULT_HOMEPAGE = {
   showcaseGigStatus: 'CONFIRMED',
   showcaseRevenue: 'R 24,800',
   showcaseTalentTitle: 'Your work, ready to share',
+  bgMediaType: 'upload',
+  youtubeUrl: '',
+  primaryTextColor: '#ffffff',
+  secondaryTextColor: '#a1a1aa',
+  accentColor: '#ffffff',
+  cardSurfaceColor: '#141417',
+  cardBorderOpacity: 8,
+  headerConfig: DEFAULT_HEADER_CONFIG,
+  featuresSection: DEFAULT_FEATURES_SECTION,
+  setupSection: DEFAULT_SETUP_SECTION,
+  footerConfig: DEFAULT_FOOTER_CONFIG,
 }
 
 const COLUMN_BY_FIELD = {
@@ -65,6 +121,17 @@ const COLUMN_BY_FIELD = {
   showcaseGigStatus: 'showcase_gig_status',
   showcaseRevenue: 'showcase_revenue',
   showcaseTalentTitle: 'showcase_talent_title',
+  bgMediaType: 'bg_media_type',
+  youtubeUrl: 'youtube_url',
+  primaryTextColor: 'primary_text_color',
+  secondaryTextColor: 'secondary_text_color',
+  accentColor: 'accent_color',
+  cardSurfaceColor: 'card_surface_color',
+  cardBorderOpacity: 'card_border_opacity',
+  headerConfig: 'header_config',
+  featuresSection: 'features_section',
+  setupSection: 'setup_section',
+  footerConfig: 'footer_config',
 }
 
 const percent = (value, fallback) => {
@@ -72,15 +139,35 @@ const percent = (value, fallback) => {
   return Number.isFinite(number) ? Math.min(100, Math.max(0, Math.round(number))) : fallback
 }
 const hexColor = (value, fallback) => (typeof value === 'string' && HEX_PATTERN.test(value) ? value.toLowerCase() : fallback)
-const text = (value, fallback) => (typeof value === 'string' ? value.slice(0, MAX_TEXT_LENGTH) : fallback)
+
+const MAX_LIST_LENGTH = 12
+
+// Keeps the shape of the fallback. Lists take their item shape from the fallback, so saved items always have the same keys.
+function mergeValue(input, fallback) {
+  if (Array.isArray(fallback)) {
+    if (!Array.isArray(input)) return fallback
+    return input.slice(0, MAX_LIST_LENGTH).map((item, index) => mergeValue(item, fallback[index] ?? fallback[0]))
+  }
+  if (fallback && typeof fallback === 'object') {
+    const source = input && typeof input === 'object' ? input : {}
+    return Object.fromEntries(Object.keys(fallback).map((key) => [key, mergeValue(source[key], fallback[key])]))
+  }
+  return typeof input === 'string' ? input.slice(0, MAX_TEXT_LENGTH) : fallback
+}
 
 const SANITIZERS = {
   heroVideoOpacity: percent,
   gradientOpacity: percent,
+  cardBorderOpacity: percent,
   gradientStartColor: hexColor,
   gradientEndColor: hexColor,
   promoAccentColor: hexColor,
+  primaryTextColor: hexColor,
+  secondaryTextColor: hexColor,
+  accentColor: hexColor,
+  cardSurfaceColor: hexColor,
   gradientAngle: (value, fallback) => (GRADIENT_ANGLES.some((angle) => angle.value === value) ? value : fallback),
+  bgMediaType: (value, fallback) => (value === 'upload' || value === 'youtube' ? value : fallback),
   promoBannerEnabled: (value, fallback) => (typeof value === 'boolean' ? value : fallback),
 }
 
@@ -89,10 +176,50 @@ export function normalizeHomepage(input) {
   const source = input ?? {}
   return Object.fromEntries(
     Object.entries(DEFAULT_HOMEPAGE).map(([field, fallback]) => {
-      const sanitize = SANITIZERS[field] ?? text
+      const sanitize = SANITIZERS[field] ?? mergeValue
       return [field, sanitize(source[field], fallback)]
     }),
   )
+}
+
+const YOUTUBE_ID_PATTERN = /^[\w-]{11}$/
+
+// Accepts watch, youtu.be, embed, shorts and live URLs. Returns the 11-character video id, or null.
+export function parseYouTubeId(input) {
+  const value = (input ?? '').trim()
+  if (!value) return null
+  let url
+  try {
+    url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`)
+  } catch {
+    return null
+  }
+  const host = url.hostname.replace(/^www\./, '')
+  let id = null
+  if (host === 'youtu.be') id = url.pathname.slice(1).split('/')[0]
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    if (url.pathname === '/watch') id = url.searchParams.get('v')
+    else id = url.pathname.match(/^\/(?:embed|shorts|live)\/([^/?#]+)/)?.[1] ?? null
+  }
+  return id && YOUTUBE_ID_PATTERN.test(id) ? id : null
+}
+
+function contrastText(hex) {
+  const [red, green, blue] = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16))
+  return (red * 299 + green * 587 + blue * 114) / 1000 > 150 ? '#09090b' : '#ffffff'
+}
+
+// CSS variables read by the public homepage and the Studio preview, so colour changes apply without re-rendering each class.
+export function homepageThemeStyle(settings) {
+  const theme = normalizeHomepage(settings)
+  return {
+    '--hp-text': theme.primaryTextColor,
+    '--hp-muted': theme.secondaryTextColor,
+    '--hp-accent': theme.accentColor,
+    '--hp-accent-text': contrastText(theme.accentColor),
+    '--hp-card': theme.cardSurfaceColor,
+    '--hp-border': `rgb(255 255 255 / ${theme.cardBorderOpacity / 100})`,
+  }
 }
 
 export function homepageFromRow(row) {

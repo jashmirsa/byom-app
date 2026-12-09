@@ -1,24 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
-import {
-  ArrowRight, BadgeCheck, CalendarDays, Camera, Download,
-  CircleDollarSign, Network, X,
-} from 'lucide-react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { X } from 'lucide-react'
 import BrandLogo from '../components/BrandLogo'
-import HomepageHero from '../components/homepage/HomepageHero'
+import HomepageView from '../components/homepage/HomepageView'
 import useHomepageSettings from '../hooks/useHomepageSettings'
 import { useAdmin } from '../context/AdminContext'
 import { useAuth } from '../context/AuthContext'
 import { DEFAULT_PATH } from '../data/navigation'
 import { BUTTON_PRIMARY, FIELD_INPUT } from '../lib/classes'
-
-const features = [
-  { icon: BadgeCheck, title: 'Live Talent Card', text: 'A shareable profile with your bio, links, press media and a direct route for people to discover BYOM.' },
-  { icon: CalendarDays, title: 'Booking Planner', text: 'Keep confirmed gigs, venues, dates and schedules together, ready to check at a glance.' },
-  { icon: CircleDollarSign, title: 'Invoices & Revenue', text: 'Track paid, pending and expected income in ZAR and USD, with invoices that look professional.' },
-  { icon: Camera, title: 'Media Kit & Press', text: 'Give promoters quick access to high-resolution photos, your press kit and artist information.' },
-  { icon: Network, title: 'Networking & Social Pool', text: 'Find venues, brands and people across the music and creator community.' },
-]
 
 const inputClass = `${FIELD_INPUT} !bg-[#0b0b0e]`
 
@@ -122,61 +111,8 @@ export default function LandingPage() {
   if (currentUser) return <Navigate to={DEFAULT_PATH} replace />
   const openAuth = (mode = 'signup') => setAuthMode(mode)
 
-  return <main className="min-h-screen overflow-hidden bg-[#09090b] text-white">
-    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#09090B]/70 backdrop-blur-xl">
-      <nav aria-label="Main navigation" className="flex h-16 items-center justify-between gap-5 px-6 lg:px-10">
-        <Link to="/" aria-label="BYOM home" className="flex shrink-0 items-center gap-3">
-          <BrandLogo height={34} />
-          <span className="font-display text-xs font-semibold tracking-wide text-white sm:text-sm">B.Y.O.M</span>
-        </Link>
-        <div className="hidden items-center gap-8 text-xs text-zinc-400 md:flex"><a href="#features" className="transition hover:text-white">Features</a><a href="#talent-card" className="transition hover:text-white">Talent Card</a><a href="#how-it-works" className="transition hover:text-white">How It Works</a><Link to="/download" className="inline-flex items-center gap-1.5 transition hover:text-white"><Download className="h-3.5 w-3.5" />Get the App</Link></div>
-        <div className="flex shrink-0 items-center gap-2"><Link to="/download" aria-label="Get the App" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 hover:text-white sm:px-4"><Download className="h-3.5 w-3.5" /><span className="hidden sm:inline">Get the App</span></Link><button type="button" onClick={() => openAuth('signin')} className="rounded-full px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 hover:text-white sm:px-4">Sign In</button><button type="button" onClick={() => openAuth('signup')} className="rounded-full bg-white px-3.5 py-2.5 text-xs font-semibold text-black transition hover:bg-zinc-200 sm:px-5">Create Account</button></div>
-      </nav>
-    </header>
-
-    <HomepageHero settings={homepage} onPrimaryAction={() => openAuth('signup')} />
-
-    <section id="features" className="scroll-mt-24 mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
-      <div className="max-w-xl"><p className="text-[10px] font-medium tracking-[0.2em] text-zinc-500 uppercase">One connected workspace</p><h2 className="mt-4 font-display text-2xl font-semibold text-white sm:text-3xl">Everything you need to move forward.</h2><p className="mt-4 text-sm leading-6 text-zinc-400">Less admin between you and the next opportunity. Keep your work organized and your profile ready to send.</p></div>
-      <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        {features.map(({ icon: Icon, title, text }, index) => <article key={title} style={{ animationDelay: `${index * 70}ms` }} className={`animate-fade-up group rounded-2xl border border-white/[0.08] bg-[#141417] p-6 transition duration-300 hover:-translate-y-1 hover:border-white/20 hover:bg-[#18181b] ${index === 0 || index === 3 ? 'lg:col-span-2' : 'lg:col-span-1'} ${index === 4 ? 'sm:col-span-2 lg:col-span-2' : ''}`}><span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]"><Icon className="h-4 w-4 text-zinc-200" /></span><h3 className="mt-5 text-sm font-semibold text-white">{title}</h3><p className="mt-2 text-sm leading-6 text-zinc-400">{text}</p></article>)}
-        <article id="talent-card" className="scroll-mt-24 relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#18181b] p-6 sm:col-span-2 lg:col-span-2"><span className="text-[10px] tracking-[0.2em] text-zinc-500 uppercase">Your public presence</span><div className="mt-4 flex items-start justify-between gap-4"><div><h3 className="font-display text-lg font-medium text-white">Your Talent Card, live.</h3><p className="mt-2 max-w-sm text-sm leading-6 text-zinc-400">One polished link for your bio, socials, press photos and booking enquiries, with the official BYOM card close by.</p></div><BadgeCheck className="h-6 w-6 shrink-0 text-zinc-200" /></div><Link to="/card/byom" className="mt-5 inline-flex items-center gap-2 text-xs font-medium text-white hover:text-zinc-300">See the BYOM card <ArrowRight className="h-3.5 w-3.5" /></Link></article>
-      </div>
-    </section>
-
-    <section id="how-it-works" className="scroll-mt-24 border-y border-white/[0.06] bg-[#0d0d0f]">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 md:grid-cols-2 md:items-center lg:px-8 lg:py-24"><div><p className="text-[10px] font-medium tracking-[0.2em] text-zinc-500 uppercase">How it works</p><h2 className="mt-4 font-display text-2xl font-semibold text-white sm:text-3xl">Set up once. Share everywhere.</h2><p className="mt-4 max-w-lg text-sm leading-6 text-zinc-400">Create your account, build your Talent Card and keep the practical side of your creative work in sync. When someone needs your details, send one link.</p><button type="button" onClick={() => openAuth('signup')} className={`${BUTTON_PRIMARY} mt-7 rounded-full`}>Create your free account <ArrowRight className="h-4 w-4" /></button></div>
-        <div className="grid gap-3 sm:grid-cols-3">{[['01', 'Create your profile'], ['02', 'Organize your work'], ['03', 'Share your card']].map(([number, title]) => <div key={number} className="rounded-2xl border border-white/10 bg-[#141417] p-5"><p className="font-display text-xs text-zinc-500">{number}</p><p className="mt-8 text-sm font-medium text-white">{title}</p></div>)}</div></div>
-    </section>
-
-    <section id="auth" className="scroll-mt-24 mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-6 rounded-3xl border border-white/10 bg-[#141417] p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
-        <div><p className="text-[10px] tracking-[0.2em] text-zinc-500 uppercase">Your next step</p><h2 className="mt-3 font-display text-xl font-semibold text-white">Bring your creative work together.</h2><p className="mt-2 text-sm text-zinc-400">Create your profile and share a Talent Card built for your next opportunity.</p></div>
-        <div className="flex shrink-0 flex-wrap gap-2"><button type="button" onClick={() => openAuth('signin')} className="rounded-full border border-white/15 px-5 py-2.5 text-sm text-zinc-200 hover:bg-white/5">Sign In</button><button type="button" onClick={() => openAuth('signup')} className={`${BUTTON_PRIMARY} rounded-full`}>Create Account <ArrowRight className="h-4 w-4" /></button></div>
-      </div>
-    </section>
-
-    <footer className="border-t border-white/[0.08] bg-[#09090B]">
-      <div className="mx-auto max-w-7xl px-6 py-9 lg:px-10">
-        <div className="flex flex-col gap-6 border-b border-white/[0.08] pb-7 md:flex-row md:items-center md:justify-between">
-          <Link to="/" aria-label="BYOM home" className="flex items-center gap-3">
-            <BrandLogo height={34} />
-            <span className="text-sm text-zinc-400">Be Your Own Manager</span>
-          </Link>
-          <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-zinc-400">
-            <Link to="/card/byom" className="transition hover:text-white">Official BYOM Card</Link>
-            <Link to="/download" className="transition hover:text-white">Get the App</Link>
-            <a href="#features" className="transition hover:text-white">Features</a>
-            <button type="button" onClick={() => openAuth('signin')} className="transition hover:text-white">Sign In</button>
-            <a href="mailto:support@pianoland.co.za" className="transition hover:text-white">Support</a>
-          </nav>
-        </div>
-        <div className="flex flex-col gap-3 pt-5 text-[11px] text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 B.Y.O.M. Powered by Pianoland.</p>
-          <nav aria-label="Legal links" className="flex items-center gap-5"><Link to="/privacy" className="transition hover:text-zinc-300">Privacy</Link><Link to="/terms" className="transition hover:text-zinc-300">Terms</Link></nav>
-        </div>
-      </div>
-    </footer>
+  return <main>
+    <HomepageView settings={homepage} onOpenAuth={openAuth} />
     {authMode && <AuthDialog initialMode={authMode} onClose={() => setAuthMode(null)} />}
   </main>
 }

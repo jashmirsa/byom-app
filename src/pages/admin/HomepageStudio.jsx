@@ -1,43 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ImagePlus, RotateCcw, Upload, X } from 'lucide-react'
-import HomepageHero from '../../components/homepage/HomepageHero'
+import HomepageView from '../../components/homepage/HomepageView'
+import {
+  ColorsEditor, FeaturesEditor, FooterEditor, HeaderEditor, Section, SetupEditor, Slider, ColorField,
+} from '../../components/homepage/HomepageEditors'
 import PageHeader from '../../components/PageHeader'
 import TextField from '../../components/TextField'
 import { useToast } from '../../context/ToastContext'
 import useHomepageSettings from '../../hooks/useHomepageSettings'
 import { BUTTON_GHOST, BUTTON_PRIMARY } from '../../lib/classes'
 import {
-  GRADIENT_ANGLES, HOMEPAGE_VIDEO_MAX_BYTES, homepageVideoExtension, normalizeHomepage,
-  removeHomepageVideo, saveHomepageSettings, uploadHomepageVideo,
+  DEFAULT_HOMEPAGE, GRADIENT_ANGLES, HOMEPAGE_VIDEO_MAX_BYTES, homepageVideoExtension, normalizeHomepage,
+  parseYouTubeId, removeHomepageVideo, saveHomepageSettings, uploadHomepageVideo,
 } from '../../lib/homepageSettings'
 
 const PREVIEW_WIDTH = 1280
-
-const SURFACE = 'rounded-2xl border border-white/[0.08] bg-[#111114] p-5'
-
-function Section({ title, description, children }) {
-  return <section className={`${SURFACE} flex flex-col gap-4`}>
-    <div>
-      <h2 className="font-display text-sm font-semibold text-white">{title}</h2>
-      {description && <p className="mt-1 text-xs text-zinc-400">{description}</p>}
-    </div>
-    {children}
-  </section>
-}
-
-function Slider({ label, value, onChange }) {
-  return <label className="flex flex-col gap-2 text-xs text-zinc-400">
-    <span className="flex justify-between"><span>{label}</span><span className="tabular-nums text-zinc-200">{value}%</span></span>
-    <input type="range" min={0} max={100} value={value} onChange={(event) => onChange(Number(event.target.value))} className="accent-white" />
-  </label>
-}
-
-function ColorField({ label, value, onChange }) {
-  return <label className="flex items-center justify-between gap-3 text-xs text-zinc-400">
-    {label}
-    <input type="color" value={value} onChange={(event) => onChange(event.target.value)} className="h-9 w-14 cursor-pointer rounded-lg border border-white/10 bg-transparent" />
-  </label>
-}
 
 function VideoUploader({ url, progress, onFile, onRemove }) {
   const inputRef = useRef(null)
@@ -72,29 +49,31 @@ function VideoUploader({ url, progress, onFile, onRemove }) {
   </div>
 }
 
-// Renders the real hero at desktop width and scales it to fit, so the preview matches the public page.
-function LivePreview({ settings }) {
-  const frameRef = useRef(null)
+// Renders the full landing page at desktop width, scaled to the column and scrolled inside its own viewport.
+function LivePreview({ settings, viewportRef }) {
   const innerRef = useRef(null)
   const [scale, setScale] = useState(0.5)
   const [height, setHeight] = useState(0)
 
   useLayoutEffect(() => {
+    const viewport = viewportRef.current
     const measure = () => {
-      const nextScale = frameRef.current.clientWidth / PREVIEW_WIDTH
+      const nextScale = viewport.clientWidth / PREVIEW_WIDTH
       setScale(nextScale)
       setHeight(innerRef.current.offsetHeight * nextScale)
     }
     measure()
     const observer = new ResizeObserver(measure)
-    observer.observe(frameRef.current)
+    observer.observe(viewport)
     observer.observe(innerRef.current)
     return () => observer.disconnect()
-  }, [settings])
+  }, [settings, viewportRef])
 
-  return <div ref={frameRef} style={{ height }} className="relative w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#09090b]">
-    <div ref={innerRef} inert style={{ width: PREVIEW_WIDTH, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-      <HomepageHero settings={settings} onPrimaryAction={() => {}} />
+  return <div ref={viewportRef} className="h-[min(80vh,860px)] overflow-y-auto overscroll-contain rounded-2xl border border-white/[0.08] bg-[#09090b]">
+    <div style={{ height, position: 'relative', overflow: 'hidden' }}>
+      <div ref={innerRef} inert style={{ width: PREVIEW_WIDTH, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+        <HomepageView settings={settings} sticky={false} />
+      </div>
     </div>
   </div>
 }
@@ -105,6 +84,7 @@ export default function HomepageStudio() {
   const [draft, setDraft] = useState(null)
   const [uploadProgress, setUploadProgress] = useState(null)
   const [saving, setSaving] = useState(false)
+  const viewportRef = useRef(null)
 
   useEffect(() => {
     if (loaded) setDraft((current) => current ?? saved)
@@ -115,6 +95,14 @@ export default function HomepageStudio() {
   const set = (key) => (event) => setDraft((current) => ({ ...current, [key]: event.target.value }))
   const setValue = (key, value) => setDraft((current) => ({ ...current, [key]: value }))
   const dirty = JSON.stringify(normalizeHomepage(draft)) !== JSON.stringify(normalizeHomepage(saved))
+
+  const focusPreview = (target) => {
+    const viewport = viewportRef.current
+    const section = viewport?.querySelector(`[data-section="${target}"]`)
+    if (!section) return
+    const offset = section.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+    viewport.scrollTo({ top: viewport.scrollTop + offset, behavior: 'smooth' })
+  }
 
   const handleVideo = async (file) => {
     const extension = file && homepageVideoExtension(file)
@@ -160,9 +148,9 @@ export default function HomepageStudio() {
       </>}
     />
 
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
       <div className="flex flex-col gap-5">
-        <Section title="Hero copy" description="The headline supports a line break, which splits it into two tones.">
+        <Section title="Hero copy" description="The headline supports a line break, which splits it into two tones." target="hero" onFocus={focusPreview}>
           <TextField label="Headline" rows={2} value={draft.heroTitle} onChange={set('heroTitle')} />
           <TextField label="Subheadline" rows={3} value={draft.heroSubtitle} onChange={set('heroSubtitle')} />
           <TextField label="Primary button text" value={draft.heroCtaText} onChange={set('heroCtaText')} />
@@ -173,7 +161,7 @@ export default function HomepageStudio() {
           <p className="-mt-2 text-[11px] text-zinc-500">Leave the secondary link empty to hide the button.</p>
         </Section>
 
-        <Section title="Hero showcase card" description="The interactive card on the right side of the hero.">
+        <Section title="Hero showcase card" description="The interactive card on the right side of the hero." target="hero" onFocus={focusPreview}>
           <TextField label="Featured gig title" value={draft.showcaseGigTitle} onChange={set('showcaseGigTitle')} />
           <TextField label="Featured gig venue & date" value={draft.showcaseGigSubtitle} onChange={set('showcaseGigSubtitle')} />
           <TextField label="Gig badge / status" placeholder="CONFIRMED or LIVE" value={draft.showcaseGigStatus} onChange={set('showcaseGigStatus')} />
@@ -181,17 +169,24 @@ export default function HomepageStudio() {
           <TextField label="Talent card banner title" value={draft.showcaseTalentTitle} onChange={set('showcaseTalentTitle')} />
         </Section>
 
-        <Section title="Background video" description="Plays muted on a loop behind the hero.">
-          <VideoUploader
+        <Section title="Background video" description="Plays muted on a loop behind the hero." target="hero" onFocus={focusPreview}>
+          <div role="group" aria-label="Background source" className="grid grid-cols-2 gap-2">
+            {[{ value: 'upload', label: 'Uploaded video (.mp4/.webm)' }, { value: 'youtube', label: 'YouTube URL' }].map((mode) => <button key={mode.value} type="button" aria-pressed={draft.bgMediaType === mode.value} onClick={() => setValue('bgMediaType', mode.value)} className={`rounded-xl border px-2 py-2 text-[11px] transition ${draft.bgMediaType === mode.value ? 'border-white/40 bg-white text-black' : 'border-white/10 text-zinc-300 hover:bg-white/5'}`}>{mode.label}</button>)}
+          </div>
+          {draft.bgMediaType === 'youtube' ? <>
+            <TextField label="YouTube URL" placeholder="https://www.youtube.com/watch?v=…" value={draft.youtubeUrl} onChange={set('youtubeUrl')} />
+            {draft.youtubeUrl && !parseYouTubeId(draft.youtubeUrl) && <p className="-mt-2 text-[11px] text-amber-300">This doesn't look like a YouTube link. Use a watch, youtu.be or embed URL.</p>}
+            <p className="-mt-2 text-[11px] text-zinc-500">Plays muted and looped with controls hidden.</p>
+          </> : <VideoUploader
             url={draft.heroVideoUrl}
             progress={uploadProgress}
             onFile={handleVideo}
             onRemove={() => setValue('heroVideoUrl', '')}
-          />
+          />}
           <Slider label="Video opacity" value={draft.heroVideoOpacity} onChange={(value) => setValue('heroVideoOpacity', value)} />
         </Section>
 
-        <Section title="Gradient overlay" description="Sits over the video so the text stays readable.">
+        <Section title="Gradient overlay" description="Sits over the video so the text stays readable." target="hero" onFocus={focusPreview}>
           <div className="grid grid-cols-2 gap-3">
             <ColorField label="Top / start" value={draft.gradientStartColor} onChange={(value) => setValue('gradientStartColor', value)} />
             <ColorField label="Bottom / end" value={draft.gradientEndColor} onChange={(value) => setValue('gradientEndColor', value)} />
@@ -202,7 +197,7 @@ export default function HomepageStudio() {
           <Slider label="Overlay opacity" value={draft.gradientOpacity} onChange={(value) => setValue('gradientOpacity', value)} />
         </Section>
 
-        <Section title="Promo banner" description="A frosted strip pinned at the top of the hero.">
+        <Section title="Promo banner" description="A frosted strip pinned at the top of the hero." target="hero" onFocus={focusPreview}>
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs text-zinc-300">{draft.promoBannerEnabled ? 'Active' : 'Hidden'}</span>
             <button type="button" role="switch" aria-checked={draft.promoBannerEnabled} onClick={() => setValue('promoBannerEnabled', !draft.promoBannerEnabled)} className={`relative h-6 w-11 rounded-full transition ${draft.promoBannerEnabled ? 'bg-white' : 'bg-white/15'}`}>
@@ -216,16 +211,22 @@ export default function HomepageStudio() {
             <TextField label="Button label" value={draft.promoCtaText} onChange={set('promoCtaText')} />
             <TextField label="Button link" placeholder="/download or https://…" value={draft.promoCtaUrl} onChange={set('promoCtaUrl')} />
           </div>
-          <ColorField label="Accent glow & badge" value={draft.promoAccentColor} onChange={(value) => setValue('promoAccentColor', value)} />
+          <ColorField label="Accent glow & badge" value={draft.promoAccentColor} fallback={DEFAULT_HOMEPAGE.promoAccentColor} onChange={(value) => setValue('promoAccentColor', value)} />
         </Section>
+
+        <ColorsEditor draft={draft} setField={setValue} />
+        <HeaderEditor draft={draft} setField={setValue} onFocus={focusPreview} />
+        <FeaturesEditor draft={draft} setField={setValue} onFocus={focusPreview} />
+        <SetupEditor draft={draft} setField={setValue} onFocus={focusPreview} />
+        <FooterEditor draft={draft} setField={setValue} onFocus={focusPreview} />
       </div>
 
-      <div className="flex flex-col gap-3 xl:sticky xl:top-6 xl:self-start">
+      <div className="flex flex-col gap-3 lg:sticky lg:top-6 lg:self-start">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-sm font-semibold text-white">Live preview</h2>
           <span className="text-[11px] text-zinc-500">Updates as you edit</span>
         </div>
-        <LivePreview settings={draft} />
+        <LivePreview settings={draft} viewportRef={viewportRef} />
       </div>
     </div>
   </div>

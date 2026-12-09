@@ -1,8 +1,8 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDownRight, ArrowRight, Camera, Compass, Mic2, Music2, Network } from 'lucide-react'
-import { BUTTON_PRIMARY } from '../../lib/classes'
-import { gradientBackground, normalizeHomepage } from '../../lib/homepageSettings'
+import HomepageLink, { ACCENT_BUTTON_PROPS } from './HomepageLink'
+import { gradientBackground, normalizeHomepage, parseYouTubeId } from '../../lib/homepageSettings'
 
 function DashboardPreview({ showcase }) {
   return <div className="relative mx-auto w-full max-w-xl animate-float md:ml-auto">
@@ -19,21 +19,29 @@ function DashboardPreview({ showcase }) {
   </div>
 }
 
-// Internal paths use the router; anything else opens as a plain link.
-function ActionLink({ to, className, children }) {
-  if (to.startsWith('/')) return <Link to={to} className={className}>{children}</Link>
-  return <a href={to} target="_blank" rel="noreferrer" className={className}>{children}</a>
-}
-
-export default function HomepageHero({ settings, onPrimaryAction }) {
+export default function HomepageHero({ settings, onOpenAuth }) {
   const hero = normalizeHomepage(settings)
   const [headline, ...headlineRest] = hero.heroTitle.split('\n')
-  const primaryClass = `${BUTTON_PRIMARY} rounded-full px-6`
+  const youtubeId = hero.bgMediaType === 'youtube' ? parseYouTubeId(hero.youtubeUrl) : null
+  const videoOpacity = { opacity: hero.heroVideoOpacity / 100 }
 
-  return <section className="landing-grid relative isolate overflow-hidden border-b border-white/[0.06]">
+  return <section data-section="hero" className="landing-grid relative isolate overflow-hidden border-b border-white/[0.06]">
     <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_20%_20%,rgba(255,255,255,0.07),transparent_36%),radial-gradient(ellipse_at_85%_50%,rgba(255,255,255,0.045),transparent_34%)]" />
-    {hero.heroVideoUrl && (
-      <video key={hero.heroVideoUrl} src={hero.heroVideoUrl} autoPlay muted loop playsInline aria-hidden="true" style={{ opacity: hero.heroVideoOpacity / 100 }} className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover" />
+    {youtubeId && (
+      <div aria-hidden="true" style={{ ...videoOpacity, containerType: 'size' }} className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <iframe
+          key={youtubeId}
+          title="Background video"
+          src={`https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=1&loop=1&playlist=${youtubeId}&controls=0&showinfo=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&disablekb=1`}
+          allow="autoplay; encrypted-media"
+          tabIndex={-1}
+          style={{ width: 'max(100cqw, 177.78cqh)', height: 'max(100cqh, 56.25cqw)' }}
+          className="absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 border-0"
+        />
+      </div>
+    )}
+    {!youtubeId && hero.bgMediaType === 'upload' && hero.heroVideoUrl && (
+      <video key={hero.heroVideoUrl} src={hero.heroVideoUrl} autoPlay muted loop playsInline aria-hidden="true" style={videoOpacity} className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover" />
     )}
     <div aria-hidden="true" style={{ background: gradientBackground(hero) }} className="pointer-events-none absolute inset-0 -z-10" />
 
@@ -48,9 +56,9 @@ export default function HomepageHero({ settings, onPrimaryAction }) {
           {hero.promoBadge && <span style={{ backgroundColor: hero.promoAccentColor }} className="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-widest text-black">{hero.promoBadge}</span>}
           <p className="min-w-0 text-xs text-zinc-100 sm:truncate sm:text-sm">{hero.promoText}</p>
           {hero.promoCtaText && hero.promoCtaUrl && (
-            <ActionLink to={hero.promoCtaUrl} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white transition hover:bg-white/20">
+            <HomepageLink href={hero.promoCtaUrl} onOpenAuth={onOpenAuth} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white transition hover:bg-white/20">
               {hero.promoCtaText} <span aria-hidden="true">→</span>
-            </ActionLink>
+            </HomepageLink>
           )}
         </div>
       </div>
@@ -59,20 +67,20 @@ export default function HomepageHero({ settings, onPrimaryAction }) {
     <div className="mx-auto grid min-h-[680px] max-w-7xl items-center gap-14 px-4 py-20 sm:px-6 md:py-28 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
       <div className="animate-fade-up">
         <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-medium tracking-[0.2em] text-zinc-300"><span className="h-1.5 w-1.5 rounded-full bg-white" /> ARTIST &amp; CREATOR HUB</span>
-        <h1 className="mt-7 max-w-2xl font-display text-4xl leading-[1.18] font-semibold tracking-tight text-white sm:text-5xl lg:text-6xl">
+        <h1 className="mt-7 max-w-2xl font-display text-4xl leading-[1.18] font-semibold tracking-tight text-[var(--hp-text)] sm:text-5xl lg:text-6xl">
           {headline}
-          {headlineRest.length > 0 && <Fragment><br /><span className="text-zinc-400">{headlineRest.join(' ')}</span></Fragment>}
+          {headlineRest.length > 0 && <Fragment><br /><span className="text-[var(--hp-muted)]">{headlineRest.join(' ')}</span></Fragment>}
         </h1>
-        <p className="mt-6 max-w-xl text-base leading-7 text-zinc-400 sm:text-lg">{hero.heroSubtitle}</p>
+        <p className="mt-6 max-w-xl text-base leading-7 text-[var(--hp-muted)] sm:text-lg">{hero.heroSubtitle}</p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          {hero.heroCtaLink
-            ? <ActionLink to={hero.heroCtaLink} className={primaryClass}>{hero.heroCtaText} <ArrowRight className="h-4 w-4" /></ActionLink>
-            : <button type="button" onClick={onPrimaryAction} className={primaryClass}>{hero.heroCtaText} <ArrowRight className="h-4 w-4" /></button>}
+          <HomepageLink href={hero.heroCtaLink || 'auth:signup'} onOpenAuth={onOpenAuth} {...ACCENT_BUTTON_PROPS} className={`${ACCENT_BUTTON_PROPS.className} rounded-full px-6`}>
+            {hero.heroCtaText} <ArrowRight className="h-4 w-4" />
+          </HomepageLink>
           {hero.heroSecondaryCtaLink && hero.heroSecondaryCtaText && (
-            <ActionLink to={hero.heroSecondaryCtaLink} className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.03] px-5 py-3 text-sm font-medium text-zinc-200 transition hover:bg-white/[0.08]">{hero.heroSecondaryCtaText}</ActionLink>
+            <HomepageLink href={hero.heroSecondaryCtaLink} onOpenAuth={onOpenAuth} className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.03] px-5 py-3 text-sm font-medium text-[var(--hp-text)] transition hover:bg-white/[0.08]">{hero.heroSecondaryCtaText}</HomepageLink>
           )}
         </div>
-        <div className="mt-9 flex items-center gap-3 text-xs text-zinc-500"><span className="flex -space-x-2"><span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#09090b] bg-[#252529]"><Music2 className="h-3 w-3" /></span><span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#09090b] bg-[#303034]"><Camera className="h-3 w-3" /></span><span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#09090b] bg-[#3a3a3f]"><Network className="h-3 w-3" /></span></span><span>Built for the people behind the sound and the story.</span></div>
+        <div className="mt-9 flex items-center gap-3 text-xs text-[var(--hp-muted)]"><span className="flex -space-x-2"><span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#09090b] bg-[#252529]"><Music2 className="h-3 w-3" /></span><span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#09090b] bg-[#303034]"><Camera className="h-3 w-3" /></span><span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#09090b] bg-[#3a3a3f]"><Network className="h-3 w-3" /></span></span><span>Built for the people behind the sound and the story.</span></div>
       </div>
       <DashboardPreview showcase={hero} />
     </div>
