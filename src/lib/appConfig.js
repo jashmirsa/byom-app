@@ -135,6 +135,7 @@ export function normalizeBranding(value) {
     splashFit: value?.splashFit === 'cover' ? 'cover' : 'contain',
     splashMaxDurationSec: normalizeSplashDuration(value?.splashMaxDurationSec),
     splashSkipEnabled: value?.splashSkipEnabled !== false,
+    hideTopGlassBar: value?.hideTopGlassBar === true,
   }
 }
 

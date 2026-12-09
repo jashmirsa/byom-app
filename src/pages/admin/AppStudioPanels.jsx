@@ -214,8 +214,9 @@ export function BrandingPanel() {
     saveAccent,
     saveLogoScale,
     saveSiteIdentity,
+    hideTopGlassBar,
+    saveHideTopGlassBar,
   } = useAppConfig()
-  const [hexDraft, setHexDraft] = useState(accentColor)
   const [hexError, setHexError] = useState('')
   const [scaleDraft, setScaleDraft] = useState(logoScale)
   const [nameDraft, setNameDraft] = useState(siteName)
@@ -290,6 +291,13 @@ export function BrandingPanel() {
           </button>
         </div>
       </div>
+
+      <SwitchRow
+        label="Hide Top Frosted Glass Bar (All Pages)"
+        hint="Removes the top bar on every page. Navigation stays in the sidebar and the mobile header."
+        checked={hideTopGlassBar}
+        onChange={saveHideTopGlassBar}
+      />
 
       <ImageDropzone
         label="App logo"

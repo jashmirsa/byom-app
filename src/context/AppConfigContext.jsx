@@ -213,6 +213,11 @@ export function AppConfigProvider({ children }) {
     [saveBranding],
   )
 
+  const saveHideTopGlassBar = useCallback(
+    (hideTopGlassBar) => saveBranding({ hideTopGlassBar: hideTopGlassBar === true }, hideTopGlassBar ? 'Top glass bar hidden on all pages' : 'Top glass bar shown on all pages'),
+    [saveBranding],
+  )
+
   // Uploads the intro file to the splash-media bucket, then points app_branding at it.
   const saveSplashMedia = useCallback(
     async (file) => {
@@ -310,6 +315,8 @@ export function AppConfigProvider({ children }) {
       saveAccent,
       saveLogoScale,
       saveSiteIdentity,
+      hideTopGlassBar: branding.hideTopGlassBar,
+      saveHideTopGlassBar,
       setFeatureEnabled,
       splash: {
         mediaUrl: branding.splashMediaUrl,
@@ -337,6 +344,7 @@ export function AppConfigProvider({ children }) {
       saveAccent,
       saveLogoScale,
       saveSiteIdentity,
+      saveHideTopGlassBar,
       setFeatureEnabled,
       saveSplashMedia,
       resetSplashMedia,

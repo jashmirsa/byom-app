@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ImagePlus, RotateCcw, Upload, X } from 'lucide-react'
 import HomepageView from '../../components/homepage/HomepageView'
 import {
-  ColorsEditor, FeaturesEditor, FooterEditor, HeaderEditor, Section, SetupEditor, Slider, ColorField,
+  BottomCtaEditor, ColorsEditor, FeaturesEditor, FooterEditor, HeaderEditor, Section, SetupEditor, Slider, ColorField,
 } from '../../components/homepage/HomepageEditors'
 import PageHeader from '../../components/PageHeader'
 import TextField from '../../components/TextField'
@@ -11,7 +11,7 @@ import useHomepageSettings from '../../hooks/useHomepageSettings'
 import { BUTTON_GHOST, BUTTON_PRIMARY } from '../../lib/classes'
 import {
   DEFAULT_HOMEPAGE, GRADIENT_ANGLES, HOMEPAGE_VIDEO_MAX_BYTES, homepageVideoExtension, normalizeHomepage,
-  parseYouTubeId, removeHomepageVideo, saveHomepageSettings, uploadHomepageVideo,
+  parseYouTubeId, removeHomepageMedia, saveHomepageSettings, uploadHomepageVideo,
 } from '../../lib/homepageSettings'
 
 const PREVIEW_WIDTH = 1280
@@ -125,7 +125,8 @@ export default function HomepageStudio() {
     try {
       const next = normalizeHomepage(draft)
       await saveHomepageSettings(next)
-      if (saved.heroVideoUrl && saved.heroVideoUrl !== next.heroVideoUrl) await removeHomepageVideo(saved.heroVideoUrl).catch(() => {})
+      if (saved.heroVideoUrl && saved.heroVideoUrl !== next.heroVideoUrl) await removeHomepageMedia(saved.heroVideoUrl).catch(() => {})
+      if (saved.homepageLogoUrl && saved.homepageLogoUrl !== next.homepageLogoUrl) await removeHomepageMedia(saved.homepageLogoUrl).catch(() => {})
       await reload()
       notify('Homepage published to byom.co.za.', 'success')
     } catch (error) {
@@ -218,6 +219,7 @@ export default function HomepageStudio() {
         <HeaderEditor draft={draft} setField={setValue} onFocus={focusPreview} />
         <FeaturesEditor draft={draft} setField={setValue} onFocus={focusPreview} />
         <SetupEditor draft={draft} setField={setValue} onFocus={focusPreview} />
+        <BottomCtaEditor draft={draft} setField={setValue} onFocus={focusPreview} />
         <FooterEditor draft={draft} setField={setValue} onFocus={focusPreview} />
       </div>
 

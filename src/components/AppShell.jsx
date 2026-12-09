@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Download, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Shield, X } from 'lucide-react'
+import { Download, Menu, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Shield, X } from 'lucide-react'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import ProfileMenu from './ProfileMenu'
 import { useAccount } from '../context/AccountContext'
+import { useAppConfig } from '../context/AppConfigContext'
 import { useAdmin } from '../context/AdminContext'
 import { useAdminProfile } from '../context/AdminProfileContext'
 import { useAuth } from '../context/AuthContext'
@@ -38,6 +39,7 @@ export default function AppShell() {
   const { isDJ, brandKit, isVerified } = useAccount()
   const { settings, adminCard } = useAdmin()
   const { profile } = useAdminProfile()
+  const { hideTopGlassBar } = useAppConfig()
   const { logout, isAdmin, activeWorkspace, switchWorkspace } = useAuth()
   const navigate = useNavigate()
   const [collapsedPreference, setCollapsed] = useState(false)
@@ -219,7 +221,19 @@ export default function AppShell() {
           onSwitch={() => handleSwitch(isAdminWorkspace ? WORKSPACES.PERSONAL : WORKSPACES.ADMIN)}
           onSignOut={handleSignOut}
         />
-        <TopBar onMenu={() => setMobileOpen(true)} />
+        {hideTopGlassBar ? (
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open menu"
+            title="Open menu"
+            className="fixed left-4 top-4 z-30 hidden h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-[#111114]/80 text-white/70 backdrop-blur-xl transition hover:text-white md:flex lg:hidden"
+          >
+            <Menu size={16} />
+          </button>
+        ) : (
+          <TopBar onMenu={() => setMobileOpen(true)} />
+        )}
 
         <main className="mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-12">
           <Outlet />

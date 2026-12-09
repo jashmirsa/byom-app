@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, BadgeCheck, CalendarDays, Camera, CircleDollarSign, Network } from 'lucide-react'
-import BrandLogo from '../BrandLogo'
+import { useAppConfig } from '../../context/AppConfigContext'
 import HomepageHero from './HomepageHero'
 import HomepageLink, { ACCENT_BUTTON_PROPS } from './HomepageLink'
 import { homepageThemeStyle, normalizeHomepage } from '../../lib/homepageSettings'
@@ -25,17 +25,24 @@ const HEADER_BUTTON_SOLID_STYLE = { backgroundColor: 'var(--hp-accent)', color: 
 
 const EYEBROW = 'text-[10px] font-medium tracking-[0.2em] text-[var(--hp-muted)] uppercase'
 
+// Uploaded homepage logo when set, otherwise the logo synced from App Studio.
+function HomepageLogo({ url, height }) {
+  const { logoSrc, siteName } = useAppConfig()
+  return <img src={url || logoSrc} alt={siteName} style={{ height, width: 'auto' }} className="max-w-full object-contain" />
+}
+
 export default function HomepageView({ settings, onOpenAuth, sticky = true }) {
   const page = normalizeHomepage(settings)
-  const { headerConfig: header, featuresSection: features, setupSection: setup, footerConfig: footer } = page
+  const { headerConfig: header, featuresSection: features, setupSection: setup, footerConfig: footer, bottomCtaSection: cta } = page
+  const centered = page.footerCenterLogo
   const openAuth = (mode) => onOpenAuth?.(mode)
 
   return <div style={homepageThemeStyle(page)} className="min-h-screen overflow-hidden bg-[#09090b] text-[var(--hp-text)]">
     <header data-section="header" className={`${sticky ? 'sticky top-0 z-40' : 'relative z-30'} border-b border-white/[0.08] bg-[#09090B]/70 backdrop-blur-xl`}>
       <nav aria-label="Main navigation" className="flex h-16 items-center justify-between gap-5 px-6 lg:px-10">
         <Link to="/" aria-label="BYOM home" className="flex shrink-0 items-center gap-3">
-          <BrandLogo height={34} />
-          <span className="font-display text-xs font-semibold tracking-wide sm:text-sm">B.Y.O.M</span>
+          <HomepageLogo url={page.homepageLogoUrl} height={page.headerLogoHeight} />
+          {page.showHeaderWordmark && <span className="font-display text-xs font-semibold tracking-wide sm:text-sm">B.Y.O.M</span>}
         </Link>
         <div className="hidden items-center gap-8 text-xs text-[var(--hp-muted)] md:flex">
           {header.navLinks.map((link, index) => <HomepageLink key={index} href={link.href} onOpenAuth={onOpenAuth} className="transition hover:text-[var(--hp-text)]">{link.label}</HomepageLink>)}
@@ -98,28 +105,35 @@ export default function HomepageView({ settings, onOpenAuth, sticky = true }) {
       </div>
     </section>
 
-    <section id="auth" className="scroll-mt-24 mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+    <section id="auth" data-section="cta" className="scroll-mt-24 mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-6 rounded-3xl border border-[var(--hp-border)] bg-[var(--hp-card)] p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
-        <div><p className={EYEBROW}>Your next step</p><h2 className="mt-3 font-display text-xl font-semibold text-[var(--hp-text)]">Bring your creative work together.</h2><p className="mt-2 text-sm text-[var(--hp-muted)]">Create your profile and share a Talent Card built for your next opportunity.</p></div>
-        <div className="flex shrink-0 flex-wrap gap-2"><button type="button" onClick={() => openAuth('signin')} className="rounded-full border border-white/15 px-5 py-2.5 text-sm text-[var(--hp-text)] hover:bg-white/5">Sign In</button><button type="button" onClick={() => openAuth('signup')} {...ACCENT_BUTTON_PROPS} className={`${ACCENT_BUTTON_PROPS.className} rounded-full`}>Create Account <ArrowRight className="h-4 w-4" /></button></div>
+        <div>
+          {cta.eyebrow && <p className={EYEBROW}>{cta.eyebrow}</p>}
+          {cta.title && <h2 className="mt-3 font-display text-xl font-semibold text-[var(--hp-text)]">{cta.title}</h2>}
+          {cta.text && <p className="mt-2 text-sm text-[var(--hp-muted)]">{cta.text}</p>}
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {cta.secondaryText && <HomepageLink href={cta.secondaryLink} onOpenAuth={openAuth} className="rounded-full border border-white/15 px-5 py-2.5 text-sm text-[var(--hp-text)] hover:bg-white/5">{cta.secondaryText}</HomepageLink>}
+          {cta.primaryText && <HomepageLink href={cta.primaryLink} onOpenAuth={openAuth} {...ACCENT_BUTTON_PROPS} className={`${ACCENT_BUTTON_PROPS.className} rounded-full`}>{cta.primaryText} <ArrowRight className="h-4 w-4" /></HomepageLink>}
+        </div>
       </div>
     </section>
 
     <footer data-section="footer" className="border-t border-white/[0.08] bg-[#09090B]">
-      <div className="mx-auto max-w-7xl px-6 py-9 lg:px-10">
-        <div className="flex flex-col gap-6 border-b border-white/[0.08] pb-7 md:flex-row md:items-center md:justify-between">
-          <Link to="/" aria-label="BYOM home" className="flex items-center gap-3">
-            <BrandLogo height={34} />
+      <div className={`mx-auto max-w-7xl px-6 py-9 lg:px-10 ${centered ? 'text-center' : ''}`}>
+        <div className={centered ? 'flex flex-col items-center gap-6 border-b border-white/[0.08] pb-7' : 'flex flex-col gap-6 border-b border-white/[0.08] pb-7 md:flex-row md:items-center md:justify-between'}>
+          <Link to="/" aria-label="BYOM home" className={`flex items-center gap-3 ${centered ? 'flex-col' : ''}`}>
+            <HomepageLogo url={page.homepageLogoUrl} height={34} />
             <span className="text-sm text-[var(--hp-muted)]">{footer.tagline}</span>
           </Link>
-          <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-[var(--hp-muted)]">
+          <nav aria-label="Footer navigation" className={`flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-[var(--hp-muted)] ${centered ? 'justify-center' : ''}`}>
             {footer.navLinks.map((link, index) => <HomepageLink key={index} href={link.href} onOpenAuth={openAuth} className="transition hover:text-[var(--hp-text)]">{link.label}</HomepageLink>)}
           </nav>
         </div>
-        {footer.description && <p className="mt-6 max-w-xl text-xs leading-5 text-[var(--hp-muted)]">{footer.description}</p>}
-        <div className="flex flex-col gap-3 pt-5 text-[11px] text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
+        {footer.description && <p className={`mt-6 max-w-xl text-xs leading-5 text-[var(--hp-muted)] ${centered ? 'mx-auto' : ''}`}>{footer.description}</p>}
+        <div className={centered ? 'flex flex-col items-center gap-3 pt-5 text-[11px] text-zinc-500' : 'flex flex-col gap-3 pt-5 text-[11px] text-zinc-500 sm:flex-row sm:items-center sm:justify-between'}>
           <p>{footer.copyright}</p>
-          <nav aria-label="Legal links" className="flex flex-wrap items-center gap-5">
+          <nav aria-label="Legal links" className={`flex flex-wrap items-center gap-5 ${centered ? 'justify-center' : ''}`}>
             {footer.socialLinks.filter((link) => link.href).map((link, index) => <HomepageLink key={`social-${index}`} href={link.href} onOpenAuth={openAuth} className="transition hover:text-[var(--hp-text)]">{link.label}</HomepageLink>)}
             {footer.legalLinks.map((link, index) => <HomepageLink key={`legal-${index}`} href={link.href} onOpenAuth={openAuth} className="transition hover:text-zinc-300">{link.label}</HomepageLink>)}
           </nav>

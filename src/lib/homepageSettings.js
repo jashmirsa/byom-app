@@ -1,9 +1,14 @@
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from './supabase'
+import { uploadRawFile } from './storage'
 
 export const HOMEPAGE_TABLE = 'homepage_settings'
 export const HOMEPAGE_ROW_ID = 1
 export const HOMEPAGE_MEDIA_BUCKET = 'homepage-media'
 export const HOMEPAGE_VIDEO_MAX_BYTES = 50 * 1024 * 1024
+export const HOMEPAGE_LOGO_MAX_BYTES = 1024 * 1024
+export const HOMEPAGE_LOGO_TYPES = { 'image/png': 'png', 'image/svg+xml': 'svg', 'image/webp': 'webp' }
+export const HEADER_LOGO_HEIGHT_MIN = 28
+export const HEADER_LOGO_HEIGHT_MAX = 56
 
 const HEX_PATTERN = /^#[0-9a-f]{6}$/i
 const MAX_TEXT_LENGTH = 300
@@ -59,6 +64,16 @@ export const DEFAULT_FOOTER_CONFIG = {
   socialLinks: ['Instagram', 'TikTok', 'YouTube', 'X', 'Spotify'].map((label) => LINK(label, '')),
 }
 
+export const DEFAULT_BOTTOM_CTA_SECTION = {
+  eyebrow: 'Your next step',
+  title: 'Bring your creative work together.',
+  text: 'Create your profile and share a Talent Card built for your next opportunity.',
+  primaryText: 'Create Account',
+  primaryLink: 'auth:signup',
+  secondaryText: 'Sign In',
+  secondaryLink: 'auth:signin',
+}
+
 // Shown until the first save, so the public page matches the original hero copy.
 export const DEFAULT_HOMEPAGE = {
   heroTitle: 'Be Your Own\nManager.',
@@ -95,6 +110,11 @@ export const DEFAULT_HOMEPAGE = {
   featuresSection: DEFAULT_FEATURES_SECTION,
   setupSection: DEFAULT_SETUP_SECTION,
   footerConfig: DEFAULT_FOOTER_CONFIG,
+  homepageLogoUrl: '',
+  headerLogoHeight: 36,
+  showHeaderWordmark: false,
+  footerCenterLogo: false,
+  bottomCtaSection: DEFAULT_BOTTOM_CTA_SECTION,
 }
 
 const COLUMN_BY_FIELD = {
@@ -132,6 +152,11 @@ const COLUMN_BY_FIELD = {
   featuresSection: 'features_section',
   setupSection: 'setup_section',
   footerConfig: 'footer_config',
+  homepageLogoUrl: 'homepage_logo_url',
+  headerLogoHeight: 'header_logo_height',
+  showHeaderWordmark: 'show_header_wordmark',
+  footerCenterLogo: 'footer_center_logo',
+  bottomCtaSection: 'bottom_cta_section',
 }
 
 const percent = (value, fallback) => {
@@ -139,6 +164,11 @@ const percent = (value, fallback) => {
   return Number.isFinite(number) ? Math.min(100, Math.max(0, Math.round(number))) : fallback
 }
 const hexColor = (value, fallback) => (typeof value === 'string' && HEX_PATTERN.test(value) ? value.toLowerCase() : fallback)
+const integerInRange = (min, max) => (value, fallback) => {
+  if (value === null || value === undefined || value === '') return fallback
+  const number = Math.round(Number(value))
+  return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback
+}
 
 const MAX_LIST_LENGTH = 12
 
@@ -169,6 +199,9 @@ const SANITIZERS = {
   gradientAngle: (value, fallback) => (GRADIENT_ANGLES.some((angle) => angle.value === value) ? value : fallback),
   bgMediaType: (value, fallback) => (value === 'upload' || value === 'youtube' ? value : fallback),
   promoBannerEnabled: (value, fallback) => (typeof value === 'boolean' ? value : fallback),
+  headerLogoHeight: integerInRange(HEADER_LOGO_HEIGHT_MIN, HEADER_LOGO_HEIGHT_MAX),
+  showHeaderWordmark: (value, fallback) => (typeof value === 'boolean' ? value : fallback),
+  footerCenterLogo: (value, fallback) => (typeof value === 'boolean' ? value : fallback),
 }
 
 // Accepts camelCase settings with any shape and returns a complete, safe object.
@@ -292,7 +325,12 @@ export async function uploadHomepageVideo(file, extension, onProgress) {
   return supabase.storage.from(HOMEPAGE_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl
 }
 
-export async function removeHomepageVideo(url) {
+// Uploads the header logo to homepage-media. Returns the public URL with a cache-busting query.
+export function uploadHomepageLogo(file, extension) {
+  return uploadRawFile(file, `logo/${Date.now()}.${extension}`, { bucket: HOMEPAGE_MEDIA_BUCKET, contentType: file.type })
+}
+
+export async function removeHomepageMedia(url) {
   const marker = `/object/public/${HOMEPAGE_MEDIA_BUCKET}/`
   const index = url.indexOf(marker)
   if (index === -1) return
