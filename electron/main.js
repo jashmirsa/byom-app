@@ -174,11 +174,14 @@ function createWindow() {
     minHeight: 640,
     backgroundColor: '#09090b',
     title: 'BYOM',
+    icon: app.isPackaged
+      ? join(process.resourcesPath, 'build', 'icon.png')
+      : join(app.getAppPath(), 'build', 'icon.png'),
     titleBarStyle: 'hidden',
     titleBarOverlay: {
       color: '#09090b',
       symbolColor: '#f4f4f5',
-      height: 40,
+      height: 36,
     },
     webPreferences: {
       preload: join(electronDir, 'preload.js'),

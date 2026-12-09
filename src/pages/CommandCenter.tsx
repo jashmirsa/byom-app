@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Activity, ArrowUpRight, CircleAlert, CircleCheck, Cloud, Copy, FolderOpen, GitBranch, GitPullRequest, Monitor, Radio, Smartphone, Terminal, Trash2, Upload, Users, Music2, CreditCard, FileText, CalendarDays, ReceiptText, MapPinned, Save } from 'lucide-react'
+import { Activity, ArrowUpRight, CircleAlert, CircleCheck, Cloud, Copy, FolderOpen, GitBranch, GitPullRequest, Monitor, Radio, Smartphone, Terminal, Trash2, Upload, Users, Music2, CreditCard, FileText, CalendarDays, ReceiptText, MapPinned, Save, MessageSquareWarning, PackageCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import { useAdmin } from '../context/AdminContext'
@@ -9,6 +9,7 @@ import { WORKSPACES } from '../data/navigation'
 import { supabase } from '../lib/supabase'
 import { platform } from '../utils/platform'
 import { getDeployHookUrl, getGitStatus, pullLatest, pushLive, saveDeployHookUrl, selectGitRepository, subscribeToGitLogs } from '../services/gitDeployService'
+import { DEFAULT_APP_RELEASE, getAppRelease, type AppRelease } from '../services/appReleaseService'
 
 const panelClass = 'rounded-3xl border border-white/10 bg-white/[0.035] p-5 shadow-xl shadow-black/10 backdrop-blur-2xl sm:p-6'
 const controlClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm font-medium text-zinc-200 transition hover:border-white/20 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40'
@@ -31,7 +32,7 @@ const platformLabel = platform === 'windows-desktop'
 
 export default function CommandCenter() {
   const { settings, updateToggle } = useAdmin()
-  const { switchWorkspace } = useAuth()
+  const { switchWorkspace, currentUser } = useAuth()
   const { notify } = useToast()
   const navigate = useNavigate()
   const [supabaseStatus, setSupabaseStatus] = useState<'checking' | 'connected' | 'offline'>('checking')
@@ -42,6 +43,11 @@ export default function CommandCenter() {
   const [consoleLines, setConsoleLines] = useState([])
   const consoleEndRef = useRef(null)
   const [deployHookUrl, setDeployHookUrl] = useState(() => getDeployHookUrl())
+  const [release, setRelease] = useState<AppRelease>(DEFAULT_APP_RELEASE)
+  const [releaseNotesText, setReleaseNotesText] = useState(DEFAULT_APP_RELEASE.release_notes.join('\n'))
+  const [releaseBusy, setReleaseBusy] = useState(false)
+  const [feedbackItems, setFeedbackItems] = useState<any[]>([])
+  const [feedbackLoading, setFeedbackLoading] = useState(true)
 
   useEffect(() => {
     consoleEndRef.current?.scrollIntoView({ block: 'end' })
@@ -67,6 +73,12 @@ export default function CommandCenter() {
     }
   }, [])
 
+  const refreshFeedback = useCallback(async () => {
+    const { data, error } = await supabase.from('beta_feedback').select('*').order('created_at', { ascending: false }).limit(100)
+    if (error) throw error
+    setFeedbackItems(data ?? [])
+  }, [])
+
   useEffect(() => {
     let cancelled = false
     const unsubscribe = subscribeToGitLogs(appendLog)
@@ -80,8 +92,40 @@ export default function CommandCenter() {
     supabase.from('platform_settings').select('id').limit(1).then(({ error }) => {
       if (!cancelled) setSupabaseStatus(error ? 'offline' : 'connected')
     })
+    getAppRelease().then((result) => {
+      if (!cancelled) { setRelease(result); setReleaseNotesText((result.release_notes ?? []).join('\n')) }
+    }).catch((error) => {
+      if (!cancelled) appendLog({ line: `Release settings unavailable: ${error instanceof Error ? error.message : 'Could not load release settings.'}`, stream: 'error' })
+    })
+    refreshFeedback().catch((error) => {
+      if (!cancelled) appendLog({ line: `Feedback could not be loaded: ${error instanceof Error ? error.message : 'Access unavailable.'}`, stream: 'error' })
+    }).finally(() => { if (!cancelled) setFeedbackLoading(false) })
     return () => { cancelled = true; unsubscribe() }
-  }, [appendLog])
+  }, [appendLog, refreshFeedback])
+
+  const saveReleaseSettings = async (event) => {
+    event.preventDefault()
+    setReleaseBusy(true)
+    const values = {
+      id: 'byom', version_tag: release.version_tag.trim() || DEFAULT_APP_RELEASE.version_tag,
+      windows_url: release.windows_url.trim(), android_url: release.android_url.trim(),
+      windows_file_size: release.windows_file_size.trim(), android_file_size: release.android_file_size.trim(),
+      release_notes: releaseNotesText.split('\n').map((note) => note.trim()).filter(Boolean),
+      updated_by: currentUser?.id ?? null, updated_at: new Date().toISOString(),
+    }
+    const { error } = await supabase.from('app_releases').upsert(values, { onConflict: 'id' })
+    setReleaseBusy(false)
+    if (error) { notify(`Could not save release settings: ${error.message}`, 'error'); return }
+    setRelease((current) => ({ ...current, ...values }))
+    notify('App release settings saved.')
+  }
+
+  const updateFeedbackStatus = async (id: string, status: string) => {
+    const { error } = await supabase.from('beta_feedback').update({ status, updated_at: new Date().toISOString() }).eq('id', id)
+    if (error) { notify(`Could not update feedback: ${error.message}`, 'error'); return }
+    setFeedbackItems((items) => items.map((item) => item.id === id ? { ...item, status } : item))
+    notify(`Feedback marked ${status.toLowerCase()}.`)
+  }
 
   const maintenanceMode = Boolean(settings.toggles.maintenanceMode)
   const betaAccess = Boolean(settings.toggles.betaAccess)
@@ -289,6 +333,33 @@ export default function CommandCenter() {
           </div>
         </section>
       </div>
+      <section className={`${panelClass} space-y-6`} aria-labelledby="beta-release-title">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div><p className="text-[10px] font-medium tracking-[0.2em] text-zinc-500 uppercase">Phase 4 · Beta program</p><h2 id="beta-release-title" className="mt-2 font-['Unbounded'] text-lg font-semibold text-white">Beta Releases &amp; Feedback</h2></div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-zinc-300"><PackageCheck className="h-4 w-4 text-accent" />Download hub settings</span>
+        </div>
+        <form onSubmit={saveReleaseSettings} className="grid gap-4 md:grid-cols-2">
+          <label className="block text-xs text-zinc-400">Version tag<input value={release.version_tag} onChange={(event) => setRelease({ ...release, version_tag: event.target.value })} placeholder="v1.0.0-beta" className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-black/25 px-3 text-sm text-white outline-none focus:border-accent/50" /></label>
+          <label className="block text-xs text-zinc-400">Windows installer URL<input type="url" value={release.windows_url} onChange={(event) => setRelease({ ...release, windows_url: event.target.value })} placeholder="https://…/BYOM-Setup.exe" className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-black/25 px-3 text-sm text-white outline-none focus:border-accent/50" /></label>
+          <label className="block text-xs text-zinc-400">Android APK URL<input type="url" value={release.android_url} onChange={(event) => setRelease({ ...release, android_url: event.target.value })} placeholder="https://…/BYOM.apk" className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-black/25 px-3 text-sm text-white outline-none focus:border-accent/50" /></label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block text-xs text-zinc-400">Windows file size<input value={release.windows_file_size} onChange={(event) => setRelease({ ...release, windows_file_size: event.target.value })} placeholder="e.g. 85 MB" className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-black/25 px-3 text-sm text-white outline-none focus:border-accent/50" /></label>
+            <label className="block text-xs text-zinc-400">Android file size<input value={release.android_file_size} onChange={(event) => setRelease({ ...release, android_file_size: event.target.value })} placeholder="e.g. 42 MB" className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-black/25 px-3 text-sm text-white outline-none focus:border-accent/50" /></label>
+          </div>
+          <label className="block text-xs text-zinc-400 md:col-span-2">Changelog notes <span className="text-zinc-600">(one note per line)</span><textarea rows={4} value={releaseNotesText} onChange={(event) => setReleaseNotesText(event.target.value)} placeholder="Stability improvements\nNew tablet layout" className="mt-2 w-full rounded-xl border border-white/10 bg-black/25 px-3 py-3 text-sm text-white outline-none focus:border-accent/50" /></label>
+          <div className="md:col-span-2"><button type="submit" disabled={releaseBusy} className={controlClass}><Save className="h-4 w-4" />{releaseBusy ? 'Saving…' : 'Save Download Hub Release'}</button></div>
+        </form>
+        <div className="border-t border-white/[0.08] pt-5">
+          <div className="flex items-center gap-2"><MessageSquareWarning className="h-4 w-4 text-accent" /><h3 className="font-['Unbounded'] text-sm font-medium text-white">Beta Feedback &amp; Bug Reports</h3><span className="ml-auto rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-400">{feedbackItems.length}</span></div>
+          {feedbackLoading ? <p className="mt-4 text-sm text-zinc-500">Loading feedback…</p> : feedbackItems.length === 0 ? <p className="mt-4 rounded-xl border border-white/[0.07] bg-black/20 p-4 text-sm text-zinc-500">No feedback submissions yet.</p> : <div className="mt-4 max-h-[520px] space-y-3 overflow-y-auto pr-1">
+            {feedbackItems.map((item) => <article key={item.id} className="rounded-2xl border border-white/[0.07] bg-black/20 p-4">
+              <div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-accent/20 bg-accent/[0.07] px-2.5 py-1 text-[10px] text-zinc-200">{item.category}</span><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-400">{item.platform}</span><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-zinc-400">{item.app_version}</span><time className="ml-auto text-[10px] text-zinc-600">{new Date(item.created_at).toLocaleString()}</time></div>
+              <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-zinc-200">{item.message}</p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3"><p className="text-xs text-zinc-500">{item.user_email}</p><label className="flex items-center gap-2 text-xs text-zinc-500">Status<select value={item.status} onChange={(event) => updateFeedbackStatus(item.id, event.target.value)} className="min-h-9 rounded-lg border border-white/10 bg-[#111113] px-2 text-xs text-white outline-none focus:border-accent/50"><option>New</option><option>In Progress</option><option>Resolved</option></select></label></div>
+            </article>)}
+          </div>}
+        </div>
+      </section>
       <p className="sr-only" aria-live="polite">{branchLabel}</p>
     </div>
   )

@@ -1,7 +1,7 @@
 // Global app configuration shared by every user: branding, accent colour and module feature switches.
 // Stored in public.app_settings (see supabase/migration_9_admin_studio_and_nav.sql).
 
-export const DEFAULT_LOGO_SRC = '/assets/BYOM%20LOGO.png'
+export const DEFAULT_LOGO_SRC = '/assets/01_Insignia_White.png'
 export const DEFAULT_ACCENT = '#67e8f9'
 export const DEFAULT_SITE_NAME = 'B.Y.O.M'
 export const DEFAULT_SITE_TAGLINE = 'Artist & Creator Hub'

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import {
-  ArrowDownRight, ArrowRight, BadgeCheck, CalendarDays, Camera,
+  ArrowDownRight, ArrowRight, BadgeCheck, CalendarDays, Camera, Download,
   CircleDollarSign, Compass, Mic2, Music2, Network, X,
 } from 'lucide-react'
 import BrandLogo from '../components/BrandLogo'
@@ -141,8 +141,8 @@ export default function LandingPage() {
           <BrandLogo height={34} />
           <span className="font-display text-xs font-semibold tracking-wide text-white sm:text-sm">B.Y.O.M</span>
         </Link>
-        <div className="hidden items-center gap-8 text-xs text-zinc-400 md:flex"><a href="#features" className="transition hover:text-white">Features</a><a href="#talent-card" className="transition hover:text-white">Talent Card</a><a href="#how-it-works" className="transition hover:text-white">How It Works</a></div>
-        <div className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => openAuth('signin')} className="rounded-full px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 hover:text-white sm:px-4">Sign In</button><button type="button" onClick={() => openAuth('signup')} className="rounded-full bg-white px-3.5 py-2.5 text-xs font-semibold text-black transition hover:bg-zinc-200 sm:px-5">Create Account</button></div>
+        <div className="hidden items-center gap-8 text-xs text-zinc-400 md:flex"><a href="#features" className="transition hover:text-white">Features</a><a href="#talent-card" className="transition hover:text-white">Talent Card</a><a href="#how-it-works" className="transition hover:text-white">How It Works</a><Link to="/download" className="inline-flex items-center gap-1.5 transition hover:text-white"><Download className="h-3.5 w-3.5" />Get the App</Link></div>
+        <div className="flex shrink-0 items-center gap-2"><Link to="/download" aria-label="Get the App" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 hover:text-white sm:px-4"><Download className="h-3.5 w-3.5" /><span className="hidden sm:inline">Get the App</span></Link><button type="button" onClick={() => openAuth('signin')} className="rounded-full px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 hover:text-white sm:px-4">Sign In</button><button type="button" onClick={() => openAuth('signup')} className="rounded-full bg-white px-3.5 py-2.5 text-xs font-semibold text-black transition hover:bg-zinc-200 sm:px-5">Create Account</button></div>
       </nav>
     </header>
 
@@ -190,6 +190,7 @@ export default function LandingPage() {
           </Link>
           <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-zinc-400">
             <Link to="/card/byom" className="transition hover:text-white">Official BYOM Card</Link>
+            <Link to="/download" className="transition hover:text-white">Get the App</Link>
             <a href="#features" className="transition hover:text-white">Features</a>
             <button type="button" onClick={() => openAuth('signin')} className="transition hover:text-white">Sign In</button>
             <a href="mailto:support@pianoland.co.za" className="transition hover:text-white">Support</a>

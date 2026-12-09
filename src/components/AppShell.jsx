@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { PanelLeftClose, PanelLeftOpen, Shield, X } from 'lucide-react'
+import { Download, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Shield, X } from 'lucide-react'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import ProfileMenu from './ProfileMenu'
 import { useAccount } from '../context/AccountContext'
@@ -16,6 +16,8 @@ import TopBar from './TopBar'
 import VerifiedBadge from './VerifiedBadge'
 import GigReminderPopup from './GigReminderPopup'
 import BrandLogo from './BrandLogo'
+import { isDesktopApp, isNativeApp } from '../utils/platform'
+import BetaFeedbackModal from './BetaFeedbackModal'
 
 const DESKTOP_QUERY = '(min-width: 1024px)'
 
@@ -39,6 +41,7 @@ export default function AppShell() {
   const navigate = useNavigate()
   const [collapsedPreference, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const isDesktop = useIsDesktop()
   const collapsed = collapsedPreference && isDesktop
 
@@ -82,7 +85,7 @@ export default function AppShell() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-white/10 bg-[#09090B]/95 backdrop-blur-2xl transition-transform duration-300 lg:z-40 lg:border-[var(--glass-edge)] lg:bg-[var(--glass-fill)] lg:[backdrop-filter:blur(var(--glass-blur))] lg:transition-[width] ${
+        className={`fixed ${isDesktopApp ? 'top-9 bottom-0' : 'inset-y-0'} left-0 z-50 flex w-72 flex-col border-r border-white/10 bg-[#09090B]/95 backdrop-blur-2xl transition-transform duration-300 lg:z-40 lg:border-[var(--glass-edge)] lg:bg-[var(--glass-fill)] lg:[backdrop-filter:blur(var(--glass-blur))] lg:transition-[width] ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         } lg:translate-x-0 ${collapsed ? 'lg:w-20' : 'lg:w-64'}`}
       >
@@ -117,6 +120,14 @@ export default function AppShell() {
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           <NavPanel collapsed={collapsed} onNavigate={() => setMobileOpen(false)} />
+          <div className="space-y-1 px-3 pb-3">
+            <Link to="/download" onClick={() => setMobileOpen(false)} title="Get the App" className={`flex min-h-10 items-center gap-3 rounded-xl px-3 text-xs text-zinc-400 transition hover:bg-white/[0.06] hover:text-white ${collapsed ? 'justify-center px-0' : ''}`}>
+              <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />{!collapsed && <span>Get the App</span>}
+            </Link>
+            {isNativeApp && <button type="button" onClick={() => { setFeedbackOpen(true); setMobileOpen(false) }} title="Report Bug / Beta Feedback" className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-xs text-zinc-400 transition hover:bg-white/[0.06] hover:text-white ${collapsed ? 'justify-center px-0' : ''}`}>
+              <MessageSquareWarning className="h-4 w-4 shrink-0" strokeWidth={1.75} />{!collapsed && <span>Report Bug / Beta Feedback</span>}
+            </button>}
+          </div>
         </div>
 
         <div className="flex flex-col gap-2 border-t border-white/10 p-3">
@@ -218,6 +229,7 @@ export default function AppShell() {
         switchLabel={switchLabel}
         onSwitch={() => handleSwitch(isAdminWorkspace ? WORKSPACES.PERSONAL : WORKSPACES.ADMIN)}
       />
+      {feedbackOpen && <BetaFeedbackModal onClose={() => setFeedbackOpen(false)} />}
     </div>
   )
 }

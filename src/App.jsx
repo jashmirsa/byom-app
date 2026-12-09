@@ -54,6 +54,7 @@ import { AdminOnly, PersonalOnly } from './components/AdminOnly'
 import LandingPage from './pages/LandingPage'
 import CommandCenter from './pages/CommandCenter'
 import CommandCenterGate from './components/CommandCenterGate'
+import DownloadApp from './pages/DownloadApp'
 
 const PAGE_COMPONENTS = {
   home: Home,
@@ -101,6 +102,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/download" element={<DownloadApp />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<SignUp />} />
       <Route path="/reset-password" element={<ResetPassword />} />
