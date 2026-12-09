@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BYOM</string>
+    <string name="title_activity_main">BYOM</string>
+    <string name="package_name">za.co.byom.app</string>
+    <string name="custom_url_scheme">za.co.byom.app</string>
+</resources>
