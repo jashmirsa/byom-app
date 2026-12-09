@@ -101,7 +101,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<SignUp />} />
       <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/card/byom" element={<PublicCard />} />
+      <Route path="/card/byom" element={<PublicCard username="byom" />} />
       <Route path="/card/:username" element={<PublicCard />} />
       <Route path="/card/:username/gallery/:slug" element={<PublicGallery />} />
       <Route path="/epk/:username" element={<PublicEpk />} />

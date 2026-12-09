@@ -135,9 +135,12 @@ export default function LandingPage() {
   const openAuth = (mode = 'signup') => setAuthMode(mode)
 
   return <main className="min-h-screen overflow-hidden bg-[#09090b] text-white">
-    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#09090b]/85 backdrop-blur-2xl">
-      <nav aria-label="Main navigation" className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-5 px-4 sm:px-6 lg:px-8">
-        <Link to="/" aria-label="BYOM home" className="shrink-0"><BrandLogo height={36} /></Link>
+    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#09090B]/70 backdrop-blur-xl">
+      <nav aria-label="Main navigation" className="flex h-16 items-center justify-between gap-5 px-6 lg:px-10">
+        <Link to="/" aria-label="BYOM home" className="flex shrink-0 items-center gap-3">
+          <BrandLogo height={34} />
+          <span className="font-display text-xs font-semibold tracking-wide text-white sm:text-sm">B.Y.O.M</span>
+        </Link>
         <div className="hidden items-center gap-8 text-xs text-zinc-400 md:flex"><a href="#features" className="transition hover:text-white">Features</a><a href="#talent-card" className="transition hover:text-white">Talent Card</a><a href="#how-it-works" className="transition hover:text-white">How It Works</a></div>
         <div className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => openAuth('signin')} className="rounded-full px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 hover:text-white sm:px-4">Sign In</button><button type="button" onClick={() => openAuth('signup')} className="rounded-full bg-white px-3.5 py-2.5 text-xs font-semibold text-black transition hover:bg-zinc-200 sm:px-5">Create Account</button></div>
       </nav>
@@ -178,7 +181,26 @@ export default function LandingPage() {
       </div>
     </section>
 
-    <footer className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-8 text-xs text-zinc-500 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8"><Link to="/" aria-label="BYOM home"><BrandLogo height={30} /></Link><p>Be Your Own Manager</p><div className="flex flex-wrap items-center gap-x-5 gap-y-2"><Link to="/card/byom" className="hover:text-white">Official BYOM Card</Link><Link to="/terms" className="hover:text-white">Terms</Link><Link to="/privacy" className="hover:text-white">Privacy</Link><span>© 2026 BYOM</span></div></footer>
+    <footer className="border-t border-white/[0.08] bg-[#09090B]">
+      <div className="mx-auto max-w-7xl px-6 py-9 lg:px-10">
+        <div className="flex flex-col gap-6 border-b border-white/[0.08] pb-7 md:flex-row md:items-center md:justify-between">
+          <Link to="/" aria-label="BYOM home" className="flex items-center gap-3">
+            <BrandLogo height={34} />
+            <span className="text-sm text-zinc-400">Be Your Own Manager</span>
+          </Link>
+          <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-zinc-400">
+            <Link to="/card/byom" className="transition hover:text-white">Official BYOM Card</Link>
+            <a href="#features" className="transition hover:text-white">Features</a>
+            <button type="button" onClick={() => openAuth('signin')} className="transition hover:text-white">Sign In</button>
+            <a href="mailto:support@pianoland.co.za" className="transition hover:text-white">Support</a>
+          </nav>
+        </div>
+        <div className="flex flex-col gap-3 pt-5 text-[11px] text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
+          <p>© 2026 B.Y.O.M. Powered by Pianoland.</p>
+          <nav aria-label="Legal links" className="flex items-center gap-5"><Link to="/privacy" className="transition hover:text-zinc-300">Privacy</Link><Link to="/terms" className="transition hover:text-zinc-300">Terms</Link></nav>
+        </div>
+      </div>
+    </footer>
     {authMode && <AuthDialog initialMode={authMode} onClose={() => setAuthMode(null)} />}
   </main>
 }

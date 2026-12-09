@@ -163,8 +163,9 @@ function Confirmation({ outcome, brandKit, recipientEmail, onReset }) {
   )
 }
 
-export default function PublicCard() {
-  const { username } = useParams()
+export default function PublicCard({ username: routeUsername } = {}) {
+  const { username: paramUsername } = useParams()
+  const username = routeUsername || paramUsername || 'byom'
   const { settings, adminCard } = useAdmin()
   const { currentUser } = useAuth()
   const [outcome, setOutcome] = useState(null)

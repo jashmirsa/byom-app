@@ -60,6 +60,10 @@ html[data-density='compact'] main {
   zoom: 0.92;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 /* Native select popups inherit the dark theme instead of the browser's white default. */
 select option,
 select optgroup {
@@ -109,6 +113,9 @@ select optgroup {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .revenue-shimmer::after {
     animation: none;
   }
