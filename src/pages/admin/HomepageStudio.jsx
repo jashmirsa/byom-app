@@ -1,0 +1,220 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ImagePlus, RotateCcw, Upload, X } from 'lucide-react'
+import HomepageHero from '../../components/homepage/HomepageHero'
+import PageHeader from '../../components/PageHeader'
+import TextField from '../../components/TextField'
+import { useToast } from '../../context/ToastContext'
+import useHomepageSettings from '../../hooks/useHomepageSettings'
+import { BUTTON_GHOST, BUTTON_PRIMARY } from '../../lib/classes'
+import {
+  GRADIENT_ANGLES, HOMEPAGE_VIDEO_MAX_BYTES, homepageVideoExtension, normalizeHomepage,
+  removeHomepageVideo, saveHomepageSettings, uploadHomepageVideo,
+} from '../../lib/homepageSettings'
+
+const PREVIEW_WIDTH = 1280
+
+const SURFACE = 'rounded-2xl border border-white/[0.08] bg-[#111114] p-5'
+
+function Section({ title, description, children }) {
+  return <section className={`${SURFACE} flex flex-col gap-4`}>
+    <div>
+      <h2 className="font-display text-sm font-semibold text-white">{title}</h2>
+      {description && <p className="mt-1 text-xs text-zinc-400">{description}</p>}
+    </div>
+    {children}
+  </section>
+}
+
+function Slider({ label, value, onChange }) {
+  return <label className="flex flex-col gap-2 text-xs text-zinc-400">
+    <span className="flex justify-between"><span>{label}</span><span className="tabular-nums text-zinc-200">{value}%</span></span>
+    <input type="range" min={0} max={100} value={value} onChange={(event) => onChange(Number(event.target.value))} className="accent-white" />
+  </label>
+}
+
+function ColorField({ label, value, onChange }) {
+  return <label className="flex items-center justify-between gap-3 text-xs text-zinc-400">
+    {label}
+    <input type="color" value={value} onChange={(event) => onChange(event.target.value)} className="h-9 w-14 cursor-pointer rounded-lg border border-white/10 bg-transparent" />
+  </label>
+}
+
+function VideoUploader({ url, progress, onFile, onRemove }) {
+  const inputRef = useRef(null)
+  const [dragging, setDragging] = useState(false)
+  const uploading = progress !== null
+
+  const handleDrop = (event) => {
+    event.preventDefault()
+    setDragging(false)
+    onFile(event.dataTransfer.files[0])
+  }
+
+  return <div className="flex flex-col gap-3">
+    {url && !uploading && <video key={url} src={url} muted loop autoPlay playsInline className="aspect-video w-full rounded-xl border border-white/10 object-cover" />}
+    <div
+      onDragOver={(event) => { event.preventDefault(); setDragging(true) }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={handleDrop}
+      className={`flex flex-col items-center gap-3 rounded-xl border border-dashed p-5 text-center transition ${dragging ? 'border-white/50 bg-white/[0.06]' : 'border-white/15 bg-white/[0.02]'}`}
+    >
+      <ImagePlus className="h-5 w-5 text-zinc-400" aria-hidden="true" />
+      <p className="text-xs text-zinc-400">Drag an .mp4 or .webm here, up to 50 MB</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <button type="button" disabled={uploading} onClick={() => inputRef.current?.click()} className={`${BUTTON_GHOST} rounded-full px-4 py-2 text-xs`}>
+          <Upload className="h-3.5 w-3.5" /> {url ? 'Replace video' : 'Choose video'}
+        </button>
+        {url && !uploading && <button type="button" onClick={onRemove} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-zinc-300 hover:bg-white/5"><X className="h-3.5 w-3.5" /> Remove</button>}
+      </div>
+      <input ref={inputRef} type="file" accept="video/mp4,video/webm" className="hidden" onChange={(event) => { onFile(event.target.files[0]); event.target.value = '' }} />
+      {uploading && <div role="progressbar" aria-label="Upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="h-1.5 w-full overflow-hidden rounded-full bg-white/10"><div style={{ width: `${progress}%` }} className="h-full bg-white transition-all" /></div>}
+    </div>
+  </div>
+}
+
+// Renders the real hero at desktop width and scales it to fit, so the preview matches the public page.
+function LivePreview({ settings }) {
+  const frameRef = useRef(null)
+  const innerRef = useRef(null)
+  const [scale, setScale] = useState(0.5)
+  const [height, setHeight] = useState(0)
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const nextScale = frameRef.current.clientWidth / PREVIEW_WIDTH
+      setScale(nextScale)
+      setHeight(innerRef.current.offsetHeight * nextScale)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(frameRef.current)
+    observer.observe(innerRef.current)
+    return () => observer.disconnect()
+  }, [settings])
+
+  return <div ref={frameRef} style={{ height }} className="relative w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#09090b]">
+    <div ref={innerRef} inert style={{ width: PREVIEW_WIDTH, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+      <HomepageHero settings={settings} onPrimaryAction={() => {}} />
+    </div>
+  </div>
+}
+
+export default function HomepageStudio() {
+  const { settings: saved, loaded, reload } = useHomepageSettings()
+  const { notify } = useToast()
+  const [draft, setDraft] = useState(null)
+  const [uploadProgress, setUploadProgress] = useState(null)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (loaded) setDraft((current) => current ?? saved)
+  }, [loaded, saved])
+
+  if (!draft) return <p className="text-sm text-zinc-400">Loading homepage settings…</p>
+
+  const set = (key) => (event) => setDraft((current) => ({ ...current, [key]: event.target.value }))
+  const setValue = (key, value) => setDraft((current) => ({ ...current, [key]: value }))
+  const dirty = JSON.stringify(normalizeHomepage(draft)) !== JSON.stringify(normalizeHomepage(saved))
+
+  const handleVideo = async (file) => {
+    const extension = file && homepageVideoExtension(file)
+    if (!extension) return notify('Choose an .mp4 or .webm video.', 'error')
+    if (file.size > HOMEPAGE_VIDEO_MAX_BYTES) return notify('Videos must be 50 MB or smaller.', 'error')
+    setUploadProgress(0)
+    try {
+      const url = await uploadHomepageVideo(file, extension, setUploadProgress)
+      setValue('heroVideoUrl', url)
+      notify('Video uploaded. Save & publish to make it live.', 'success')
+    } catch (error) {
+      notify(error.message, 'error')
+    } finally {
+      setUploadProgress(null)
+    }
+  }
+
+  const publish = async () => {
+    setSaving(true)
+    try {
+      const next = normalizeHomepage(draft)
+      await saveHomepageSettings(next)
+      if (saved.heroVideoUrl && saved.heroVideoUrl !== next.heroVideoUrl) await removeHomepageVideo(saved.heroVideoUrl).catch(() => {})
+      await reload()
+      notify('Homepage published to byom.co.za.', 'success')
+    } catch {
+      notify('The homepage could not be published. Please try again.', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <div className="flex flex-col gap-6">
+    <PageHeader
+      eyebrow="Content & Brand"
+      title="Homepage Studio"
+      description="Design the pre-login landing page at byom.co.za. Changes appear in the preview instantly and go live when published."
+      actions={<>
+        {dirty && <span className="text-xs text-amber-300">Unsaved changes</span>}
+        <button type="button" disabled={!dirty || saving} onClick={() => setDraft(saved)} className={`${BUTTON_GHOST} rounded-full px-4 py-2 text-xs`}><RotateCcw className="h-3.5 w-3.5" /> Discard</button>
+        <button type="button" disabled={!dirty || saving || uploadProgress !== null} onClick={publish} className={`${BUTTON_PRIMARY} rounded-full px-5 py-2 text-xs`}>{saving ? 'Publishing…' : 'Save & Publish'}</button>
+      </>}
+    />
+
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+      <div className="flex flex-col gap-5">
+        <Section title="Hero copy" description="The headline supports a line break, which splits it into two tones.">
+          <TextField label="Headline" rows={2} value={draft.heroTitle} onChange={set('heroTitle')} />
+          <TextField label="Subheadline" rows={3} value={draft.heroSubtitle} onChange={set('heroSubtitle')} />
+          <TextField label="Primary button text" value={draft.heroCtaText} onChange={set('heroCtaText')} />
+          <TextField label="Primary button link (optional)" placeholder="/download or https://…" value={draft.heroCtaLink} onChange={set('heroCtaLink')} />
+          <p className="-mt-2 text-[11px] text-zinc-500">Leave the link empty to start sign-up instead.</p>
+        </Section>
+
+        <Section title="Background video" description="Plays muted on a loop behind the hero.">
+          <VideoUploader
+            url={draft.heroVideoUrl}
+            progress={uploadProgress}
+            onFile={handleVideo}
+            onRemove={() => setValue('heroVideoUrl', '')}
+          />
+          <Slider label="Video opacity" value={draft.heroVideoOpacity} onChange={(value) => setValue('heroVideoOpacity', value)} />
+        </Section>
+
+        <Section title="Gradient overlay" description="Sits over the video so the text stays readable.">
+          <div className="grid grid-cols-2 gap-3">
+            <ColorField label="Top / start" value={draft.gradientStartColor} onChange={(value) => setValue('gradientStartColor', value)} />
+            <ColorField label="Bottom / end" value={draft.gradientEndColor} onChange={(value) => setValue('gradientEndColor', value)} />
+          </div>
+          <div role="group" aria-label="Gradient direction" className="grid grid-cols-3 gap-2">
+            {GRADIENT_ANGLES.map((angle) => <button key={angle.value} type="button" aria-pressed={draft.gradientAngle === angle.value} onClick={() => setValue('gradientAngle', angle.value)} className={`rounded-xl border px-2 py-2 text-[11px] transition ${draft.gradientAngle === angle.value ? 'border-white/40 bg-white text-black' : 'border-white/10 text-zinc-300 hover:bg-white/5'}`}>{angle.label}</button>)}
+          </div>
+          <Slider label="Overlay opacity" value={draft.gradientOpacity} onChange={(value) => setValue('gradientOpacity', value)} />
+        </Section>
+
+        <Section title="Promo banner" description="A frosted strip pinned at the top of the hero.">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs text-zinc-300">{draft.promoBannerEnabled ? 'Active' : 'Hidden'}</span>
+            <button type="button" role="switch" aria-checked={draft.promoBannerEnabled} onClick={() => setValue('promoBannerEnabled', !draft.promoBannerEnabled)} className={`relative h-6 w-11 rounded-full transition ${draft.promoBannerEnabled ? 'bg-white' : 'bg-white/15'}`}>
+              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-black transition ${draft.promoBannerEnabled ? 'left-[22px]' : 'left-0.5'}`} />
+              <span className="sr-only">Show promo banner</span>
+            </button>
+          </div>
+          <TextField label="Badge" placeholder="NEW FEATURE" value={draft.promoBadge} onChange={set('promoBadge')} />
+          <TextField label="Message" value={draft.promoText} onChange={set('promoText')} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField label="Button label" value={draft.promoCtaText} onChange={set('promoCtaText')} />
+            <TextField label="Button link" placeholder="/download or https://…" value={draft.promoCtaUrl} onChange={set('promoCtaUrl')} />
+          </div>
+          <ColorField label="Accent glow & badge" value={draft.promoAccentColor} onChange={(value) => setValue('promoAccentColor', value)} />
+        </Section>
+      </div>
+
+      <div className="flex flex-col gap-3 xl:sticky xl:top-6 xl:self-start">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-sm font-semibold text-white">Live preview</h2>
+          <span className="text-[11px] text-zinc-500">Updates as you edit</span>
+        </div>
+        <LivePreview settings={draft} />
+      </div>
+    </div>
+  </div>
+}

@@ -20,6 +20,7 @@ const SHORTCUTS = [
   { id: 'admin-create', label: 'Create User' },
   { id: 'admin-broadcast', label: 'Broadcast & Promo' },
   { id: 'admin-brands', label: 'Verified Brands' },
+  { id: 'admin-homepage', label: 'Homepage Studio' },
 ]
 
 export default function AdminWelcomeCard() {

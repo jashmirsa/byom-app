@@ -20,6 +20,7 @@ import { isDesktopApp, isNativeApp } from '../utils/platform'
 import BetaFeedbackModal from './BetaFeedbackModal'
 
 const DESKTOP_QUERY = '(min-width: 1024px)'
+const COMPACT_PILL = 'flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2 py-1.5 text-xs text-white/60 transition hover:text-white'
 
 // The sidebar is a slide-over drawer below lg, so the collapsed preference only applies on desktop.
 function useIsDesktop() {
@@ -120,13 +121,17 @@ export default function AppShell() {
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           <NavPanel collapsed={collapsed} onNavigate={() => setMobileOpen(false)} />
-          <div className="space-y-1 px-3 pb-3">
-            <Link to="/download" onClick={() => setMobileOpen(false)} title="Get the App" className={`flex min-h-10 items-center gap-3 rounded-xl px-3 text-xs text-zinc-400 transition hover:bg-white/[0.06] hover:text-white ${collapsed ? 'justify-center px-0' : ''}`}>
-              <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} />{!collapsed && <span>Get the App</span>}
-            </Link>
-            {isNativeApp && <button type="button" onClick={() => { setFeedbackOpen(true); setMobileOpen(false) }} title="Report Bug / Beta Feedback" className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-xs text-zinc-400 transition hover:bg-white/[0.06] hover:text-white ${collapsed ? 'justify-center px-0' : ''}`}>
-              <MessageSquareWarning className="h-4 w-4 shrink-0" strokeWidth={1.75} />{!collapsed && <span>Report Bug / Beta Feedback</span>}
-            </button>}
+          <div className="flex gap-1.5 px-3 pb-3">
+            {!isNativeApp && (
+              <Link to="/download" onClick={() => setMobileOpen(false)} title="Get the App" aria-label="Get the App" className={COMPACT_PILL}>
+                <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />{!collapsed && <span className="truncate">Get the App</span>}
+              </Link>
+            )}
+            {isNativeApp && (
+              <button type="button" onClick={() => { setFeedbackOpen(true); setMobileOpen(false) }} title="Report Bug / Beta Feedback" aria-label="Report Bug / Beta Feedback" className={COMPACT_PILL}>
+                <MessageSquareWarning className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />{!collapsed && <span className="truncate">Report Bug</span>}
+              </button>
+            )}
           </div>
         </div>
 

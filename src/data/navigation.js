@@ -19,6 +19,7 @@
   Link2,
   ListTree,
   MapPin,
+  MonitorPlay,
   Newspaper,
   Network,
   PenLine,
@@ -187,6 +188,7 @@ export const SECTIONS = [
       { id: 'admin-studio', label: 'App Studio', icon: SlidersHorizontal, path: '/admin/studio', description: 'Platform copy, feature switches and curated lists.' },
       { id: 'admin-menu', label: 'Menu Manager', icon: ListTree, path: '/admin/menu', description: 'Folders, order, names and visibility of the sidebar menu.' },
       { id: 'admin-brands', label: 'Verified Brands', icon: Handshake, path: '/admin/verified-brands', description: 'Curate the Verified Brand & Promoter Directory.' },
+      { id: 'admin-homepage', label: 'Homepage Studio', icon: MonitorPlay, path: '/admin/homepage', description: 'Design the byom.co.za landing page: hero video, gradient and promo banner.' },
     ],
   },
 ]
