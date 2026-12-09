@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, ChevronDown, ChevronUp, Layers, Palette } from 'lucide-react'
 import AdminWelcomeCard from '../../components/AdminWelcomeCard'
+import AdminDeployBar from '../../components/AdminDeployBar'
 import PageHeader from '../../components/PageHeader'
 import { useAppConfig } from '../../context/AppConfigContext'
 import { SECTIONS } from '../../data/navigation'
@@ -49,6 +50,8 @@ export default function AdminHome() {
         title="Admin Home"
         description="Platform status and shortcuts to every admin tool."
       />
+
+      <AdminDeployBar />
 
       <AdminWelcomeCard />
 
