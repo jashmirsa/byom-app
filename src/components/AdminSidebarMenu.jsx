@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { ChevronDown, ChevronUp, GripVertical } from 'lucide-react'
+import { ChevronDown, ChevronUp, Command, GripVertical } from 'lucide-react'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
 import { movePageTo, moveSectionTo } from '../lib/adminNav'
+import { useAdminAccess } from '../hooks/useAdminAccess'
 
 const MENU_BUTTON = 'rounded-md px-2 py-1 text-[11px] font-medium text-zinc-400 transition hover:bg-white/[0.06] hover:text-zinc-100'
 const DRAG_MIME = 'text/plain'
@@ -25,6 +26,7 @@ function MoveArrows({ label, canMoveUp, canMoveDown, onMoveUp, onMoveDown }) {
 // Admin sidebar: config-driven folders with a reorder mode (drag or arrows). Saved to admin_nav_config.
 export default function AdminSidebarMenu({ collapsed = false, onNavigate }) {
   const { pathname } = useLocation()
+  const { isCommandCenterAllowed } = useAdminAccess()
   const { adminFolders, adminSidebarFolders, saveAdminLayout, resetAdminLayout } = useNavigationOrder()
   const [isReordering, setIsReordering] = useState(false)
   const [draft, setDraft] = useState(null)
@@ -104,10 +106,24 @@ export default function AdminSidebarMenu({ collapsed = false, onNavigate }) {
     )
   }
 
+  const renderCommandCenterLink = () => isCommandCenterAllowed && (
+    <li className="mb-2">
+      <NavLink
+        to="/command-center"
+        onClick={onNavigate}
+        title={collapsed ? 'Command Center' : undefined}
+        className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl border px-3 text-[13px] font-semibold transition ${collapsed ? 'justify-center' : ''} ${isActive ? 'border-accent/40 bg-accent/[0.14] text-white' : 'border-accent/25 bg-accent/[0.08] text-zinc-100 hover:border-accent/50 hover:bg-accent/[0.14]'}`}
+      >
+        <Command className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.8} aria-hidden="true" />
+        {!collapsed && <span>Command Center</span>}
+      </NavLink>
+    </li>
+  )
+
   if (collapsed) {
     return (
       <nav aria-label="Admin navigation" className="px-3 py-4">
-        <ul className="space-y-1">{adminSidebarFolders.flatMap((folder) => folder.pages).map((page) => renderLink(page))}</ul>
+        <ul className="space-y-1">{renderCommandCenterLink()}{adminSidebarFolders.flatMap((folder) => folder.pages).map((page) => renderLink(page))}</ul>
       </nav>
     )
   }
@@ -115,6 +131,7 @@ export default function AdminSidebarMenu({ collapsed = false, onNavigate }) {
   if (isReordering) {
     return (
       <nav aria-label="Admin navigation" className="px-3 py-4">
+        <ul className="mb-2">{renderCommandCenterLink()}</ul>
         <div className="mb-2 flex items-center justify-between gap-1 px-1">
           <div className="flex items-center gap-1">
             <button type="button" onClick={saveOrder} className={`${MENU_BUTTON} text-accent hover:bg-accent/10 hover:text-accent`}>
@@ -194,6 +211,7 @@ export default function AdminSidebarMenu({ collapsed = false, onNavigate }) {
       </div>
       <p className="px-3 pb-2 text-[10px] tracking-wide text-zinc-500 uppercase">Admin tools</p>
       <ul className="space-y-1">
+        {renderCommandCenterLink()}
         {adminSidebarFolders.map((folder) => {
           const open = isFolderOpen(folder)
           const active = folder.id === activeFolderId

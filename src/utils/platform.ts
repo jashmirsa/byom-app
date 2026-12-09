@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core'
+
 export type AppPlatform = 'windows-desktop' | 'android-app' | 'web'
 
 type CapacitorBridge = {
@@ -7,13 +9,20 @@ type CapacitorBridge = {
 
 type PlatformWindow = Window & {
   byomDesktop?: { platform?: string }
+  electronAPI?: { isElectron?: boolean }
   Capacitor?: CapacitorBridge
 }
 
 const runtime = typeof window === 'undefined' ? undefined : window as PlatformWindow
-const capacitor = runtime?.Capacitor
+const capacitor = runtime?.Capacitor ?? Capacitor
+const electronUserAgent = typeof navigator !== 'undefined' && navigator.userAgent.toLowerCase().includes('electron')
+const isElectronRuntime = Boolean(
+  runtime?.electronAPI?.isElectron
+  || runtime?.byomDesktop?.platform === 'windows-desktop'
+  || electronUserAgent,
+)
 
-export const platform: AppPlatform = runtime?.byomDesktop?.platform === 'windows-desktop'
+export const platform: AppPlatform = isElectronRuntime
   ? 'windows-desktop'
   : capacitor?.isNativePlatform?.() && capacitor.getPlatform?.() === 'android'
     ? 'android-app'

@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { ChevronDown, ChevronUp, GripVertical, Lock } from 'lucide-react'
+import { ChevronDown, ChevronUp, Command, GripVertical, Lock } from 'lucide-react'
 import { useAccount } from '../context/AccountContext'
 import { useAuth } from '../context/AuthContext'
 import { useDjPlugin } from '../context/DjPluginContext'
@@ -9,6 +9,7 @@ import { useNotifications } from '../context/NotificationsContext'
 import { useToast } from '../context/ToastContext'
 import { WORKSPACES, getDefaultNavigationOrder, getMenuSectionDefinitions, getVisiblePages, resolveNavigationSections } from '../data/navigation'
 import AdminSidebarMenu from './AdminSidebarMenu'
+import { useAdminAccess } from '../hooks/useAdminAccess'
 
 const LOCKED_MESSAGE = 'Feature locked — unlock via Admin'
 const MENU_BUTTON = 'rounded-md px-2 py-1 text-[11px] font-medium text-zinc-400 transition hover:bg-white/[0.06] hover:text-zinc-100'
@@ -17,6 +18,7 @@ const DRAG_MIME = 'text/plain'
 export default function NavPanel({ collapsed = false, onNavigate }) {
   const { isDJ } = useAccount()
   const { activeWorkspace, isAdmin } = useAuth()
+  const { isCommandCenterAllowed } = useAdminAccess()
   const { pluginStatus } = useDjPlugin()
   const { sections, sidebarSections, resolvePath, saveLayout } = useNavigationOrder()
   const { unreadCount, pulseKey } = useNotifications()
@@ -137,7 +139,8 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
           const sectionLocked = isSectionLocked(section)
 
           return (
-            <li key={section.id}>
+            <Fragment key={section.id}>
+            <li>
               <button
                 type="button"
                 onClick={() => toggleSection(section)}
@@ -218,6 +221,20 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
                 </ul>
               )}
             </li>
+            {section.id === 'overview' && isCommandCenterAllowed && (
+              <li className="py-1">
+                <NavLink
+                  to="/command-center"
+                  onClick={onNavigate}
+                  title={collapsed ? 'Command Center' : undefined}
+                  className={({ isActive: pageActive }) => `flex min-h-11 items-center gap-3 rounded-xl border px-3 text-[13px] font-semibold transition ${collapsed ? 'justify-center' : ''} ${pageActive ? 'border-accent/40 bg-accent/[0.14] text-white' : 'border-accent/25 bg-accent/[0.08] text-zinc-100 hover:border-accent/50 hover:bg-accent/[0.14]'}`}
+                >
+                  <Command className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.8} aria-hidden="true" />
+                  {!collapsed && <span>Command Center</span>}
+                </NavLink>
+              </li>
+            )}
+            </Fragment>
           )
         })}
       </ul>

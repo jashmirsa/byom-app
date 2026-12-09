@@ -52,6 +52,8 @@ import HelpGuideTab from './pages/help/HelpGuideTab'
 import RequireAuth from './components/RequireAuth'
 import { AdminOnly, PersonalOnly } from './components/AdminOnly'
 import LandingPage from './pages/LandingPage'
+import CommandCenter from './pages/CommandCenter'
+import CommandCenterGate from './components/CommandCenterGate'
 
 const PAGE_COMPONENTS = {
   home: Home,
@@ -112,6 +114,7 @@ export default function App() {
           </RequireAuth>
         }
       >
+        <Route path="/command-center" element={<CommandCenterGate><CommandCenter /></CommandCenterGate>} />
         <Route path="/admin/card" element={<Navigate to="/admin/profile" replace />} />
         {SECTIONS.flatMap((section) =>
           section.pages.map((page) => {
