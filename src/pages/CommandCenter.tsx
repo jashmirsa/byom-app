@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Activity, ArrowUpRight, CircleAlert, CircleCheck, Cloud, GitBranch, GitCommitHorizontal, GitPullRequest, Monitor, Radio, Smartphone, Terminal, Upload, Users, Music2, CreditCard, FileText, CalendarDays, ReceiptText, MapPinned } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Activity, ArrowUpRight, CircleAlert, CircleCheck, Cloud, Copy, FolderOpen, GitBranch, GitPullRequest, Monitor, Radio, Smartphone, Terminal, Trash2, Upload, Users, Music2, CreditCard, FileText, CalendarDays, ReceiptText, MapPinned, Save } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import { useAdmin } from '../context/AdminContext'
@@ -8,6 +8,7 @@ import { useToast } from '../context/ToastContext'
 import { WORKSPACES } from '../data/navigation'
 import { supabase } from '../lib/supabase'
 import { platform } from '../utils/platform'
+import { getDeployHookUrl, getGitStatus, pullLatest, pushLive, saveDeployHookUrl, selectGitRepository, subscribeToGitLogs } from '../services/gitDeployService'
 
 const panelClass = 'rounded-3xl border border-white/10 bg-white/[0.035] p-5 shadow-xl shadow-black/10 backdrop-blur-2xl sm:p-6'
 const controlClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm font-medium text-zinc-200 transition hover:border-white/20 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40'
@@ -31,25 +32,62 @@ const platformLabel = platform === 'windows-desktop'
 export default function CommandCenter() {
   const { settings, updateToggle } = useAdmin()
   const { switchWorkspace } = useAuth()
+  const { notify } = useToast()
   const navigate = useNavigate()
   const [supabaseStatus, setSupabaseStatus] = useState<'checking' | 'connected' | 'offline'>('checking')
   const [commitMessage, setCommitMessage] = useState('')
-  const [consoleLines, setConsoleLines] = useState<string[]>([
-    '[system] Live execution will be connected in Phase 3.',
-    '[system] Git and deployment actions are currently disabled.',
-  ])
+  const [gitStatus, setGitStatus] = useState(null)
+  const [isRefreshingStatus, setIsRefreshingStatus] = useState(true)
+  const [busyAction, setBusyAction] = useState('')
+  const [consoleLines, setConsoleLines] = useState([])
+  const consoleEndRef = useRef(null)
+  const [deployHookUrl, setDeployHookUrl] = useState(() => getDeployHookUrl())
+
+  useEffect(() => {
+    consoleEndRef.current?.scrollIntoView({ block: 'end' })
+  }, [consoleLines])
+
+  const appendLog = useCallback((entry) => {
+    const timestamp = new Date().toLocaleTimeString()
+    setConsoleLines((lines) => [...lines, {
+      id: `${Date.now()}-${Math.random()}`,
+      text: `[${timestamp}] ${entry.line}`,
+      stream: entry.stream ?? 'stdout',
+    }])
+  }, [])
+
+  const refreshGitStatus = useCallback(async () => {
+    setIsRefreshingStatus(true)
+    try {
+      setGitStatus(await getGitStatus())
+    } catch (error) {
+      setGitStatus({ ok: false, branch: 'Unavailable', isClean: false, files: [], error: error instanceof Error ? error.message : 'Could not read Git status.' })
+    } finally {
+      setIsRefreshingStatus(false)
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
+    const unsubscribe = subscribeToGitLogs(appendLog)
+    getGitStatus().then((status) => {
+      if (!cancelled) setGitStatus(status)
+    }).catch((error) => {
+      if (!cancelled) setGitStatus({ ok: false, branch: 'Unavailable', isClean: false, files: [], error: error instanceof Error ? error.message : 'Could not read Git status.' })
+    }).finally(() => {
+      if (!cancelled) setIsRefreshingStatus(false)
+    })
     supabase.from('platform_settings').select('id').limit(1).then(({ error }) => {
       if (!cancelled) setSupabaseStatus(error ? 'offline' : 'connected')
     })
-    return () => { cancelled = true }
-  }, [])
+    return () => { cancelled = true; unsubscribe() }
+  }, [appendLog])
 
-  const branchLabel = 'Not connected'
   const maintenanceMode = Boolean(settings.toggles.maintenanceMode)
   const betaAccess = Boolean(settings.toggles.betaAccess)
+  const branchLabel = gitStatus?.branch ?? 'Checking…'
+  const isWindows = platform === 'windows-desktop'
+  const isAndroid = platform === 'android-app'
 
   const openShortcut = (item) => {
     switchWorkspace(item.admin ? WORKSPACES.ADMIN : WORKSPACES.PERSONAL)
@@ -57,7 +95,69 @@ export default function CommandCenter() {
   }
 
   const addTag = (tag) => setCommitMessage((current) => `${tag} ${current.replace(/^(feat|fix|ui|hotfix):\s*/i, '')}`)
-  const logPlaceholder = (action) => setConsoleLines((lines) => [...lines, `[phase 3] ${action} is not connected yet.`])
+
+  const runAction = async (name, action) => {
+    if (busyAction) return
+    setBusyAction(name)
+    try {
+      const result = await action()
+      if (result?.ok) appendLog({ line: `${name} completed.`, stream: 'success' })
+      else if (result?.error) appendLog({ line: result.error, stream: 'error' })
+    } catch (error) {
+      appendLog({ line: error instanceof Error ? error.message : `${name} failed.`, stream: 'error' })
+    } finally {
+      await refreshGitStatus()
+      setBusyAction('')
+    }
+  }
+
+  const handlePushLive = () => {
+    const message = commitMessage.trim() || 'chore: live update from BYOM Command Center'
+    setCommitMessage(message)
+    runAction(isAndroid ? 'Trigger Deploy' : 'Push Live', () => pushLive(message, appendLog))
+  }
+
+  const handleSaveHook = () => {
+    if (deployHookUrl.trim()) {
+      try {
+        const url = new URL(deployHookUrl.trim())
+        if (!['https:', 'http:'].includes(url.protocol)) throw new Error('scheme')
+      } catch {
+        notify('Enter a valid HTTP or HTTPS deploy hook URL.', 'error')
+        return
+      }
+    }
+    if (!saveDeployHookUrl(deployHookUrl)) {
+      notify('Could not save the deploy hook URL on this device.', 'error')
+      return
+    }
+    setDeployHookUrl(getDeployHookUrl())
+    notify('Deploy hook URL saved on this device.')
+  }
+
+  const handleSelectRepository = async () => {
+    try {
+      const result = await selectGitRepository()
+      if (result.cancelled) return
+      if (!result.ok) {
+        appendLog({ line: result.error ?? 'Could not select the repository folder.', stream: 'error' })
+        return
+      }
+      appendLog({ line: `Using local repository: ${result.repositoryRoot}`, stream: 'success' })
+      await refreshGitStatus()
+    } catch (error) {
+      appendLog({ line: error instanceof Error ? error.message : 'Could not select the repository folder.', stream: 'error' })
+    }
+  }
+
+  const handleCopyLogs = async () => {
+    try {
+      await navigator.clipboard.writeText(consoleLines.map((entry) => entry.text).join('\n'))
+      notify('Console logs copied.')
+    } catch {
+      notify('Could not copy console logs.', 'error')
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -86,7 +186,7 @@ export default function CommandCenter() {
             </div>
             <div className="rounded-2xl border border-white/[0.07] bg-black/20 p-4">
               <div className="flex items-center gap-2 text-xs text-zinc-400"><GitBranch className="h-4 w-4" /> Repository</div>
-              <p className="mt-3 text-sm font-medium text-zinc-300">Git integration · Phase 3</p>
+              <p className="mt-3 text-sm font-medium text-zinc-300">{isAndroid ? 'Remote deploy' : gitStatus?.ok ? 'Repository connected' : 'Repository unavailable'}</p>
             </div>
           </div>
 
@@ -118,21 +218,35 @@ export default function CommandCenter() {
               <p className="text-[10px] font-medium tracking-[0.2em] text-zinc-500 uppercase">Developer tools · Phase 3</p>
               <h2 id="deployment-title" className="mt-2 font-['Unbounded'] text-lg font-semibold text-white">Live Git &amp; Deployment</h2>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/20 bg-amber-300/[0.06] px-3 py-1.5 text-[10px] font-medium tracking-wide text-amber-100">
-              <Radio className="h-3.5 w-3.5" /> PLACEHOLDER
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-medium tracking-wide ${busyAction ? 'border-amber-300/20 bg-amber-300/[0.06] text-amber-100' : 'border-emerald-300/20 bg-emerald-300/[0.06] text-emerald-100'}`}>
+              {busyAction ? <Activity className="h-3.5 w-3.5 animate-pulse" /> : <Radio className="h-3.5 w-3.5" />} {busyAction ? 'RUNNING' : 'CONNECTED'}
             </span>
           </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-white/[0.07] bg-black/20 p-4">
               <p className="text-[10px] tracking-wider text-zinc-500 uppercase">Current branch</p>
-              <p className="mt-2 flex items-center gap-2 text-sm text-zinc-300"><GitBranch className="h-4 w-4 text-accent" />{branchLabel}</p>
+              <p className="mt-2 flex items-center gap-2 text-sm text-zinc-300"><GitBranch className="h-4 w-4 text-accent" />{isRefreshingStatus ? 'Refreshing…' : branchLabel}</p>
             </div>
             <div className="rounded-2xl border border-white/[0.07] bg-black/20 p-4">
               <p className="text-[10px] tracking-wider text-zinc-500 uppercase">Repository status</p>
-              <p className="mt-2 flex items-center gap-2 text-sm text-zinc-300"><CircleAlert className="h-4 w-4 text-amber-300" />Not connected</p>
+              <p className="mt-2 flex items-center gap-2 text-sm text-zinc-300">
+                {gitStatus?.ok && gitStatus.isClean ? <CircleCheck className="h-4 w-4 text-emerald-400" /> : gitStatus?.ok ? <CircleAlert className="h-4 w-4 text-amber-300" /> : <CircleAlert className="h-4 w-4 text-rose-400" />}
+                {isAndroid ? 'Remote deploy only' : gitStatus?.ok ? (gitStatus.isClean ? 'Clean working tree' : `${gitStatus.files.length} changed file${gitStatus.files.length === 1 ? '' : 's'}`) : (gitStatus?.error ?? 'Checking repository…')}
+              </p>
+              {isWindows && !gitStatus?.ok && (
+                <button type="button" onClick={handleSelectRepository} className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-white/10 px-3 text-xs text-zinc-200 transition hover:bg-white/[0.06]">
+                  <FolderOpen className="h-3.5 w-3.5 text-accent" />Choose local repository
+                </button>
+              )}
+              {gitStatus?.repositoryRoot && <p className="mt-2 truncate text-[10px] text-zinc-600" title={gitStatus.repositoryRoot}>{gitStatus.repositoryRoot}</p>}
             </div>
           </div>
+          {gitStatus?.files?.length > 0 && (
+            <ul className="mt-3 max-h-24 space-y-1 overflow-y-auto rounded-xl border border-white/[0.06] bg-black/20 p-3 font-mono text-[10px] text-zinc-400" aria-label="Changed files">
+              {gitStatus.files.map((file) => <li key={file} className="truncate">{file}</li>)}
+            </ul>
+          )}
 
           <div className="mt-5">
             <label htmlFor="command-center-commit" className="text-xs font-medium text-zinc-300">Commit message</label>
@@ -144,16 +258,33 @@ export default function CommandCenter() {
             </div>
           </div>
 
+          {isAndroid && (
+            <div className="mt-5 rounded-2xl border border-white/[0.07] bg-black/20 p-4">
+              <label htmlFor="deploy-hook-url" className="text-xs font-medium text-zinc-300">Remote deploy hook URL</label>
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                <input id="deploy-hook-url" type="url" value={deployHookUrl} onChange={(event) => setDeployHookUrl(event.target.value)} placeholder="https://…" className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-accent/50" />
+                <button type="button" onClick={handleSaveHook} className={controlClass}><Save className="h-4 w-4" />Save URL</button>
+              </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">Stored on this device. The existing VITE_DEPLOY_HOOK_URL is used as the default.</p>
+            </div>
+          )}
+
           <div className="mt-5 flex flex-wrap gap-2">
-            <button type="button" disabled onClick={() => logPlaceholder('Pull Latest')} className={controlClass}><GitPullRequest className="h-4 w-4" />Pull Latest</button>
-            <button type="button" disabled={!commitMessage.trim()} onClick={() => logPlaceholder('Stage & Commit')} className={controlClass}><GitCommitHorizontal className="h-4 w-4" />Stage &amp; Commit</button>
-            <button type="button" disabled onClick={() => logPlaceholder('Push Live')} className={`${controlClass} border-accent/20 text-white`}><Upload className="h-4 w-4" />Push Live</button>
+            <button type="button" disabled={Boolean(busyAction) || !isWindows} onClick={() => runAction('Pull Latest', pullLatest)} className={controlClass}><GitPullRequest className="h-4 w-4" />{busyAction === 'Pull Latest' ? 'Pulling…' : 'Pull Latest'}</button>
+            <button type="button" disabled={Boolean(busyAction) || (!isWindows && !isAndroid)} onClick={handlePushLive} className={`${controlClass} border-accent/20 text-white`}><Upload className="h-4 w-4" />{busyAction || (isAndroid ? 'Trigger Deploy' : 'Push Live')}</button>
           </div>
 
           <div className="mt-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#070708]">
-            <div className="flex items-center gap-2 border-b border-white/[0.07] px-4 py-3"><Terminal className="h-4 w-4 text-accent" /><h3 className="text-xs font-medium text-zinc-200">Live Console Output</h3><span className="ml-auto flex items-center gap-1.5 text-[10px] text-zinc-600"><span className="h-1.5 w-1.5 rounded-full bg-zinc-600" />Idle</span></div>
-            <div className="min-h-40 flex-1 space-y-2 overflow-y-auto p-4 font-mono text-[11px] leading-relaxed text-zinc-500" aria-live="polite">
-              {consoleLines.map((line, index) => <p key={`${index}-${line}`}>{line}</p>)}
+            <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.07] px-4 py-3">
+              <Terminal className="h-4 w-4 text-accent" /><h3 className="text-xs font-medium text-zinc-200">Live Console Output</h3>
+              <span className="ml-auto flex items-center gap-1.5 text-[10px] text-zinc-600"><span className={`h-1.5 w-1.5 rounded-full ${busyAction ? 'animate-pulse bg-amber-300' : 'bg-zinc-600'}`} />{busyAction || 'Idle'}</span>
+              <button type="button" onClick={handleCopyLogs} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/10 px-2.5 text-[10px] text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"><Copy className="h-3 w-3" />Copy Logs</button>
+              <button type="button" onClick={() => setConsoleLines([])} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/10 px-2.5 text-[10px] text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"><Trash2 className="h-3 w-3" />Clear</button>
+            </div>
+            <div className="min-h-40 flex-1 space-y-2 overflow-y-auto p-4 font-mono text-[11px] leading-relaxed" aria-live="polite" aria-relevant="additions text">
+              {consoleLines.map((entry) => <p key={entry.id} className={entry.stream === 'error' ? 'text-rose-300' : entry.stream === 'stderr' ? 'text-amber-300' : entry.stream === 'command' ? 'text-accent' : entry.stream === 'success' ? 'text-emerald-300' : 'text-zinc-400'}>{entry.text}</p>)}
+              {consoleLines.length === 0 && <p className="text-zinc-600">Console is clear.</p>}
+              <div ref={consoleEndRef} />
             </div>
           </div>
         </section>

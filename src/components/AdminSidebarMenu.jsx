@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { ChevronDown, ChevronUp, Command, GripVertical } from 'lucide-react'
+import { ChevronDown, ChevronUp, GripVertical } from 'lucide-react'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
 import { movePageTo, moveSectionTo } from '../lib/adminNav'
 import { useAdminAccess } from '../hooks/useAdminAccess'
@@ -85,6 +85,7 @@ export default function AdminSidebarMenu({ collapsed = false, onNavigate }) {
   }
 
   const renderLink = (page, nested = false) => {
+    if (page.id === 'command-center' && !isCommandCenterAllowed) return null
     const Icon = page.icon
     return (
       <li key={page.id}>
@@ -106,24 +107,10 @@ export default function AdminSidebarMenu({ collapsed = false, onNavigate }) {
     )
   }
 
-  const renderCommandCenterLink = () => isCommandCenterAllowed && (
-    <li className="mb-2">
-      <NavLink
-        to="/command-center"
-        onClick={onNavigate}
-        title={collapsed ? 'Command Center' : undefined}
-        className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl border px-3 text-[13px] font-semibold transition ${collapsed ? 'justify-center' : ''} ${isActive ? 'border-accent/40 bg-accent/[0.14] text-white' : 'border-accent/25 bg-accent/[0.08] text-zinc-100 hover:border-accent/50 hover:bg-accent/[0.14]'}`}
-      >
-        <Command className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.8} aria-hidden="true" />
-        {!collapsed && <span>Command Center</span>}
-      </NavLink>
-    </li>
-  )
-
   if (collapsed) {
     return (
       <nav aria-label="Admin navigation" className="px-3 py-4">
-        <ul className="space-y-1">{renderCommandCenterLink()}{adminSidebarFolders.flatMap((folder) => folder.pages).map((page) => renderLink(page))}</ul>
+        <ul className="space-y-1">{adminSidebarFolders.flatMap((folder) => folder.pages).map((page) => renderLink(page))}</ul>
       </nav>
     )
   }
@@ -131,7 +118,6 @@ export default function AdminSidebarMenu({ collapsed = false, onNavigate }) {
   if (isReordering) {
     return (
       <nav aria-label="Admin navigation" className="px-3 py-4">
-        <ul className="mb-2">{renderCommandCenterLink()}</ul>
         <div className="mb-2 flex items-center justify-between gap-1 px-1">
           <div className="flex items-center gap-1">
             <button type="button" onClick={saveOrder} className={`${MENU_BUTTON} text-accent hover:bg-accent/10 hover:text-accent`}>
@@ -167,7 +153,7 @@ export default function AdminSidebarMenu({ collapsed = false, onNavigate }) {
                 />
               </div>
               <ul className="mt-1 space-y-0.5 pl-6">
-                {folder.pages.map((page, pageIndex) => (
+                {folder.pages.filter((page) => page.id !== 'command-center' || isCommandCenterAllowed).map((page, pageIndex, visiblePages) => (
                   <li
                     key={page.id}
                     draggable
@@ -181,12 +167,12 @@ export default function AdminSidebarMenu({ collapsed = false, onNavigate }) {
                     <MoveArrows
                       label={page.label}
                       canMoveUp={pageIndex > 0}
-                      canMoveDown={pageIndex < folder.pages.length - 1}
+                      canMoveDown={pageIndex < visiblePages.length - 1}
                       onMoveUp={() =>
-                        setDraft((list) => movePageTo(list, page.id, folder.id, folder.pages[pageIndex - 1].id, 'before'))
+                        setDraft((list) => movePageTo(list, page.id, folder.id, visiblePages[pageIndex - 1].id, 'before'))
                       }
                       onMoveDown={() =>
-                        setDraft((list) => movePageTo(list, page.id, folder.id, folder.pages[pageIndex + 1].id, 'after'))
+                        setDraft((list) => movePageTo(list, page.id, folder.id, visiblePages[pageIndex + 1].id, 'after'))
                       }
                     />
                   </li>
@@ -211,7 +197,6 @@ export default function AdminSidebarMenu({ collapsed = false, onNavigate }) {
       </div>
       <p className="px-3 pb-2 text-[10px] tracking-wide text-zinc-500 uppercase">Admin tools</p>
       <ul className="space-y-1">
-        {renderCommandCenterLink()}
         {adminSidebarFolders.map((folder) => {
           const open = isFolderOpen(folder)
           const active = folder.id === activeFolderId

@@ -113,7 +113,6 @@ export const SECTIONS = [
     influencerOnly: true,
     pages: [
       { id: 'my-invoices', label: 'Campaign Invoices', icon: Files, path: '/invoices/all', description: 'View and manage campaign invoices.', activePaths: ['/invoices/create'] },
-      { id: 'rate-card', label: 'Rate Card Builder', icon: CreditCard, path: '/media/rate-card', description: 'Create and manage your influencer rate card.' },
     ],
   },
   {
@@ -122,6 +121,7 @@ export const SECTIONS = [
     label: 'Media Kit & Press',
     icon: Clapperboard,
     pages: [
+      { id: 'rate-card', label: 'Rate Card Builder', icon: CreditCard, path: '/media/rate-card', description: 'Create and manage your rate card.' },
       { id: 'press-kit', label: 'Create Press Kit', icon: Newspaper, path: '/media/press-kit', description: 'Assemble your bio, stats and contact sheet.' },
       { id: 'upload-press', label: 'Upload Press Media', icon: ImagePlus, path: '/media/upload-press', description: 'Store photos, logos and artwork.' },
       { id: 'upload-mixes', label: 'Upload Mixes (YouTube)', icon: Video, path: '/media/upload-mixes', djOnly: true, description: 'Publish and organise your mixes.' },
@@ -179,6 +179,7 @@ export const SECTIONS = [
     adminOnly: true,
     pages: [
       { id: 'admin-home', label: 'Admin Home', icon: Gauge, path: '/admin/home', description: 'Platform health, activity and quick links.' },
+      { id: 'command-center', label: 'Command Center', icon: LayoutDashboard, path: '/command-center', description: 'Native app system health and deployment controls.' },
       { id: 'admin-profile', label: 'Admin Profile', icon: UserRound, path: '/admin/profile', description: 'Your admin name, photo and contact details.' },
       { id: 'admin-users', label: 'User Management', icon: Users, path: '/admin/users', description: 'Approve, verify, suspend and manage accounts.' },
       { id: 'admin-create', label: 'Create User', icon: UserPlus, path: '/admin/create-user', description: 'Create an approved account with a temporary password.' },
@@ -295,6 +296,9 @@ export function resolveNavigationSections(layout, definitions = SECTIONS) {
   for (const sectionId of sectionIds) {
     const saved = Array.isArray(layout?.itemOrders?.[sectionId]) ? layout.itemOrders[sectionId] : []
     for (const pageId of saved) {
+      // Rate Card moved from the influencer-only Invoices & Rates folder to shared Media & Press.
+      // Relocate legacy saved placement so a hidden old folder cannot hide the feature.
+      if (pageId === 'rate-card' && sectionId === 'invoices-influencer') continue
       if (!pageDefs.has(pageId) || seen.has(pageId)) continue
       seen.add(pageId)
       placed.get(sectionId).push(pageId)

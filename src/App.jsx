@@ -94,6 +94,7 @@ const PAGE_COMPONENTS = {
   'admin-profile': AdminProfile,
   'admin-menu': MenuManager,
   'admin-brands': VerifiedBrands,
+  'command-center': CommandCenter,
 }
 
 export default function App() {
@@ -114,7 +115,6 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route path="/command-center" element={<CommandCenterGate><CommandCenter /></CommandCenterGate>} />
         <Route path="/admin/card" element={<Navigate to="/admin/profile" replace />} />
         {SECTIONS.flatMap((section) =>
           section.pages.map((page) => {
@@ -124,19 +124,22 @@ export default function App() {
             ) : (
               <PlaceholderPage section={section} page={page} />
             )
+            const guardedElement = page.id === 'command-center' ? (
+              <CommandCenterGate>{element}</CommandCenterGate>
+            ) : section.adminOnly ? (
+              <AdminOnly>{element}</AdminOnly>
+            ) : (
+              <PersonalOnly allowAdminWorkspace={page.id === 'rate-card'}>
+                <FeatureGate pageId={page.id}>{element}</FeatureGate>
+              </PersonalOnly>
+            )
             return (
               <Route
                 key={page.path}
                 path={page.path}
                 element={
                   <DjOnlyGate page={page}>
-                    {section.adminOnly ? (
-                      <AdminOnly>{element}</AdminOnly>
-                    ) : (
-                      <PersonalOnly>
-                        <FeatureGate pageId={page.id}>{element}</FeatureGate>
-                      </PersonalOnly>
-                    )}
+                    {guardedElement}
                   </DjOnlyGate>
                 }
               />

@@ -1,4 +1,4 @@
-import { LayoutTemplate } from 'lucide-react'
+import { CreditCard, LayoutTemplate } from 'lucide-react'
 import { SECTIONS } from '../data/navigation'
 
 export const ADMIN_LAYOUT_KEY = 'admin_nav_config'
@@ -6,16 +6,20 @@ export const CUSTOM_PAGE_PREFIX = 'custom:'
 export const CUSTOM_PAGE_BASE_PATH = '/custom/'
 
 const DEFAULT_FOLDERS = [
-  { id: 'admin-overview', label: 'Overview', hidden: false, pageIds: ['admin-home', 'admin-profile'] },
+  { id: 'admin-overview', label: 'Overview', hidden: false, pageIds: ['admin-home', 'command-center', 'admin-profile'] },
   { id: 'admin-people', label: 'User Management', hidden: false, pageIds: ['admin-users', 'admin-create'] },
   { id: 'admin-content', label: 'Content & Brand', hidden: false, pageIds: ['admin-studio', 'admin-brands', 'admin-broadcast'] },
-  { id: 'admin-tools', label: 'Tools', hidden: false, pageIds: ['admin-menu'] },
+  { id: 'admin-tools', label: 'Tools', hidden: false, pageIds: ['admin-menu', 'admin-rate-card'] },
 ]
 
 const BLOCK_TYPES = ['heading', 'card', 'metric', 'link']
 
 function staticAdminPages() {
-  return SECTIONS.find((section) => section.adminOnly)?.pages ?? []
+  const pages = SECTIONS.find((section) => section.adminOnly)?.pages ?? []
+  return [
+    ...pages,
+    { id: 'admin-rate-card', label: 'Rate Cards', icon: CreditCard, path: '/media/rate-card', description: 'Open the rate card builder.' },
+  ]
 }
 
 function cleanLabel(value, fallback) {
@@ -97,11 +101,13 @@ export function resolveAdminFolders(layout, customPages = []) {
     }
   }
 
+  const defaultFolderByPageId = new Map(DEFAULT_FOLDERS.flatMap((folder) => folder.pageIds.map((pageId) => [pageId, folder.id])))
   const fallbackFolder = folders[0]
   for (const page of staticAdminPages()) {
     if (placed.has(page.id) || !fallbackFolder) continue
     placed.add(page.id)
-    fallbackFolder.pages.push(toPage(page.id))
+    const target = folders.find((folder) => folder.id === defaultFolderByPageId.get(page.id)) ?? fallbackFolder
+    target.pages.push(toPage(page.id))
   }
   for (const custom of customPages) {
     const pageId = `${CUSTOM_PAGE_PREFIX}${custom.slug}`

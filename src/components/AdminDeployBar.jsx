@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { ArrowUpRight, GitBranch } from 'lucide-react'
 import BrandLogo from './BrandLogo'
-
-const DEPLOY_HOOK_URL = import.meta.env.VITE_DEPLOY_HOOK_URL?.trim() ?? ''
+import { getDeployHookUrl } from '../services/gitDeployService'
 
 const statusLabels = {
   ready: 'LIVE READY',
@@ -14,18 +13,19 @@ const statusLabels = {
 
 export default function AdminDeployBar() {
   const [note, setNote] = useState('')
-  const [status, setStatus] = useState(DEPLOY_HOOK_URL ? 'ready' : 'missing')
+  const deployHookUrl = getDeployHookUrl()
+  const [status, setStatus] = useState(() => (getDeployHookUrl() ? 'ready' : 'missing'))
   const [errorMessage, setErrorMessage] = useState('')
   const [collapsed, setCollapsed] = useState(false)
 
   const deploy = async (event) => {
     event.preventDefault()
-    if (!DEPLOY_HOOK_URL || status === 'deploying') return
+    if (!deployHookUrl || status === 'deploying') return
 
     setStatus('deploying')
     setErrorMessage('')
     try {
-      const response = await fetch(DEPLOY_HOOK_URL, {
+      const response = await fetch(deployHookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ trigger: 'byom-admin-bar', note: note.trim() }),
@@ -70,7 +70,7 @@ export default function AdminDeployBar() {
             />
             <button
               type="submit"
-              disabled={!DEPLOY_HOOK_URL || status === 'deploying'}
+              disabled={!deployHookUrl || status === 'deploying'}
               className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-white px-3.5 text-[10px] font-semibold tracking-wide text-zinc-950 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {status === 'deploying' ? 'DEPLOYING…' : 'PUSH LIVE'}

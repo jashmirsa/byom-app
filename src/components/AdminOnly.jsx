@@ -10,8 +10,8 @@ export function AdminOnly({ children }) {
 }
 
 // Personal pages redirect while the admin workspace is active.
-export function PersonalOnly({ children }) {
+export function PersonalOnly({ children, allowAdminWorkspace = false }) {
   const { activeWorkspace } = useAuth()
-  if (activeWorkspace === WORKSPACES.ADMIN) return <Navigate to={ADMIN_DEFAULT_PATH} replace />
+  if (activeWorkspace === WORKSPACES.ADMIN && !allowAdminWorkspace) return <Navigate to={ADMIN_DEFAULT_PATH} replace />
   return children
 }

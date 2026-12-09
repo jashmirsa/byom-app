@@ -1,8 +1,170 @@
-import { app, BrowserWindow } from 'electron'
-import { join } from 'node:path'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { spawn } from 'node:child_process'
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const electronDir = fileURLToPath(new URL('.', import.meta.url))
+let repositoryRoot
+let activeGitProcess = null
+let gitBusy = false
+let mainWindow = null
+
+async function getRepositoryRoot() {
+  if (process.env.BYOM_REPOSITORY_PATH) return process.env.BYOM_REPOSITORY_PATH
+  if (repositoryRoot) return repositoryRoot
+  try {
+    const saved = JSON.parse(await readFile(join(app.getPath('userData'), 'command-center.json'), 'utf8'))
+    if (typeof saved.repositoryRoot === 'string' && saved.repositoryRoot) repositoryRoot = saved.repositoryRoot
+  } catch {
+    // No repository has been selected in this installation yet.
+  }
+  return repositoryRoot || (app.isPackaged ? process.cwd() : resolve(electronDir, '..'))
+}
+
+function sendGitLog(event, line, stream = 'stdout') {
+  if (!event.sender.isDestroyed()) event.sender.send('git:log', { line, stream })
+}
+
+function runGit(event, args) {
+  return new Promise((resolveResult) => {
+    let stdout = ''
+    let stderr = ''
+    let buffer = { stdout: '', stderr: '' }
+    let settled = false
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      activeGitProcess = null
+      resolveResult({ ...result, stdout, stderr })
+    }
+    getRepositoryRoot().then((cwd) => {
+      const child = spawn('git', args, { cwd, windowsHide: true, shell: false })
+      activeGitProcess = child
+
+      const readLines = (chunk, stream) => {
+        const text = chunk.toString()
+        if (stream === 'stdout') stdout += text
+        else stderr += text
+        buffer[stream] += text
+        const lines = buffer[stream].split(/\r?\n/)
+        buffer[stream] = lines.pop() ?? ''
+        for (const line of lines) if (line) sendGitLog(event, line, stream)
+      }
+
+      child.stdout.on('data', (chunk) => readLines(chunk, 'stdout'))
+      child.stderr.on('data', (chunk) => readLines(chunk, 'stderr'))
+      child.on('error', (error) => {
+        sendGitLog(event, `Could not start Git: ${error.message}`, 'error')
+        finish({ ok: false, error: error.message, code: null })
+      })
+      child.on('close', (code) => {
+        for (const stream of ['stdout', 'stderr']) {
+          if (buffer[stream]) sendGitLog(event, buffer[stream], stream)
+        }
+        finish({ ok: code === 0, error: code === 0 ? null : `Git exited with code ${code}.`, code })
+      })
+    }).catch((error) => finish({ ok: false, error: error.message, code: null }))
+  })
+}
+
+async function hasGitRepository() {
+  const projectRoot = await getRepositoryRoot()
+  try {
+    await access(join(projectRoot, '.git'))
+    return projectRoot
+  } catch {
+    return null
+  }
+}
+
+ipcMain.handle('git:choose-repository', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, { properties: ['openDirectory'] })
+  if (result.canceled || !result.filePaths[0]) return { ok: false, cancelled: true }
+  const selected = result.filePaths[0]
+  try {
+    await access(join(selected, '.git'))
+  } catch {
+    return { ok: false, error: 'Select the root folder of a Git checkout. Its .git entry was not found.' }
+  }
+  const settingsPath = join(app.getPath('userData'), 'command-center.json')
+  try {
+    await mkdir(app.getPath('userData'), { recursive: true })
+    await writeFile(settingsPath, JSON.stringify({ repositoryRoot: selected }, null, 2), 'utf8')
+    repositoryRoot = selected
+    return { ok: true, repositoryRoot }
+  } catch (error) {
+    return { ok: false, error: `Could not save the repository location: ${error.message}` }
+  }
+})
+
+ipcMain.handle('git:get-status', async (event) => {
+  const projectRoot = await hasGitRepository()
+  if (!projectRoot) {
+    const candidate = await getRepositoryRoot()
+    return {
+      ok: false,
+      branch: 'Unavailable',
+      isClean: false,
+      files: [],
+      repositoryRoot: candidate,
+      error: `No local Git repository found at ${candidate}. Choose a local checkout folder to use Git from this app.`,
+    }
+  }
+  const result = await runGit(event, ['status', '--short', '--branch'])
+  const lines = result.stdout.split(/\r?\n/).filter(Boolean)
+  const branchLine = lines.find((line) => line.startsWith('## ')) ?? ''
+  const branch = branchLine.slice(3).split('...')[0] || 'Detached HEAD'
+  const files = lines.filter((line) => !line.startsWith('## ')).map((line) => line.slice(3).trim())
+  return { ok: result.ok, branch, isClean: result.ok && files.length === 0, files, error: result.error, repositoryRoot: projectRoot }
+})
+
+ipcMain.handle('git:pull', async (event) => {
+  if (gitBusy) return { ok: false, error: 'Another Git operation is already running.' }
+  if (!(await hasGitRepository())) return { ok: false, error: `No local Git repository found at ${await getRepositoryRoot()}. Choose a local checkout folder first.` }
+  gitBusy = true
+  sendGitLog(event, '$ git pull', 'command')
+  try {
+    const result = await runGit(event, ['pull'])
+    if (!result.ok && /no tracking information|no upstream branch/i.test(`${result.stderr}\n${result.stdout}`)) {
+      result.error = 'This branch has no upstream configured. Set an upstream branch before pulling.'
+    }
+    return result
+  } finally {
+    gitBusy = false
+  }
+})
+
+ipcMain.handle('git:push-live', async (event, commitMessage) => {
+  if (gitBusy) return { ok: false, error: 'Another Git operation is already running.' }
+  if (typeof commitMessage !== 'string' || !commitMessage.trim() || commitMessage.length > 500) {
+    return { ok: false, error: 'Enter a commit message between 1 and 500 characters.' }
+  }
+  if (!(await hasGitRepository())) return { ok: false, error: `No local Git repository found at ${await getRepositoryRoot()}. Choose a local checkout folder first.` }
+  gitBusy = true
+  try {
+    for (const [label, args] of [
+      ['$ git add .', ['add', '.']],
+      [`$ git commit -m ${JSON.stringify(commitMessage.trim())}`, ['commit', '-m', commitMessage.trim()]],
+      ['$ git push origin HEAD', ['push', 'origin', 'HEAD']],
+    ]) {
+      sendGitLog(event, label, 'command')
+      const result = await runGit(event, args)
+      if (!result.ok) {
+        const output = `${result.stderr}\n${result.stdout}`
+        if (args[0] === 'commit' && /nothing to commit|working tree clean/i.test(output)) {
+          result.error = 'Nothing to commit: the working tree has no staged changes.'
+        } else if (args[0] === 'push' && /no upstream|set-upstream/i.test(output)) {
+          result.error = 'Could not push because this branch has no upstream. The configured push target is origin HEAD.'
+        }
+        return result
+      }
+    }
+    return { ok: true, error: null }
+  } finally {
+    gitBusy = false
+  }
+})
 
 function createWindow() {
   const window = new BrowserWindow({
@@ -24,6 +186,7 @@ function createWindow() {
       nodeIntegration: false,
     },
   })
+  mainWindow = window
 
   if (app.isPackaged) {
     window.loadFile(join(electronDir, '..', 'dist', 'index.html'))
@@ -41,4 +204,8 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('before-quit', () => {
+  if (activeGitProcess && !activeGitProcess.killed) activeGitProcess.kill()
 })
