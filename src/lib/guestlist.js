@@ -229,6 +229,97 @@ export async function saveGuestlistPassOverride(userId, override) {
   if (error) throw new Error(errorMessage(error))
 }
 
+// ---- Guestlist Bin: saved guest directory ----
+
+const normalise = (value) => String(value ?? '').trim().toLowerCase()
+
+// Unknown or legacy tier strings fall back to Guestlist so a bin row always maps to a valid pass tier.
+export function normaliseTier(tier) {
+  return PASS_TIERS.find((option) => normalise(option) === normalise(tier)) ?? 'Guestlist'
+}
+
+function fromBinRow(row) {
+  return {
+    id: row.id,
+    fullName: row.full_name ?? '',
+    email: row.email ?? '',
+    phone: row.phone_handle ?? '',
+    defaultTier: normaliseTier(row.default_tier),
+    notes: row.notes ?? '',
+    lastInvitedAt: row.last_invited_at ?? null,
+  }
+}
+
+// Email is the identity when present; a guest without an email is matched by name among other email-less guests.
+export function findBinMatch(bin, guest) {
+  const email = normalise(guest.email)
+  if (email) return bin.find((contact) => normalise(contact.email) === email) ?? null
+  const name = normalise(guest.fullName)
+  return bin.find((contact) => !normalise(contact.email) && normalise(contact.fullName) === name) ?? null
+}
+
+// True when this bin contact already has a guest on the gig's roster.
+export function isOnRoster(contact, roster) {
+  const email = normalise(contact.email)
+  const name = normalise(contact.fullName)
+  return roster.some((entry) => (email ? normalise(entry.guestEmail) === email : normalise(entry.guestName) === name))
+}
+
+export async function fetchGuestlistBin(userId) {
+  const { data, error } = await supabase
+    .from('guestlist_contacts')
+    .select('*')
+    .eq('user_id', userId)
+    .order('full_name', { ascending: true })
+  if (error) throw new Error(errorMessage(error))
+  return (data ?? []).map(fromBinRow)
+}
+
+// Adds a guest to the bin, or refreshes the matching contact. Blank fields keep the saved value.
+export async function saveGuestToBin(userId, guest, bin) {
+  const match = findBinMatch(bin, guest)
+  const fields = {
+    full_name: guest.fullName.trim(),
+    email: guest.email.trim() || match?.email || '',
+    phone_handle: guest.phone.trim() || match?.phone || '',
+    default_tier: normaliseTier(guest.passTier),
+  }
+  const query = match
+    ? supabase.from('guestlist_contacts').update(fields).eq('id', match.id)
+    : supabase.from('guestlist_contacts').insert({ ...fields, user_id: userId })
+  const { data, error } = await query.select('*').single()
+  if (error) throw new Error(errorMessage(error))
+  return fromBinRow(data)
+}
+
+export async function updateGuestlistContact(contactId, fields) {
+  const { data, error } = await supabase
+    .from('guestlist_contacts')
+    .update({
+      full_name: fields.fullName.trim(),
+      email: fields.email.trim(),
+      phone_handle: fields.phone.trim(),
+      default_tier: normaliseTier(fields.defaultTier),
+      notes: fields.notes.trim(),
+    })
+    .eq('id', contactId)
+    .select('*')
+    .single()
+  if (error) throw new Error(errorMessage(error))
+  return fromBinRow(data)
+}
+
+export async function deleteGuestlistContact(contactId) {
+  const { error } = await supabase.from('guestlist_contacts').delete().eq('id', contactId)
+  if (error) throw new Error(errorMessage(error))
+}
+
+export async function markBinContactsInvited(contactIds, invitedAt = new Date().toISOString()) {
+  if (!contactIds.length) return
+  const { error } = await supabase.from('guestlist_contacts').update({ last_invited_at: invitedAt }).in('id', contactIds)
+  if (error) throw new Error(errorMessage(error))
+}
+
 // Stores a venue logo in the user's media bucket and returns its public URL ('' if the upload fails).
 export async function uploadVenueLogo(file, userId) {
   const dataUrl = await readImageFile(file, { maxDimension: 600, outputType: 'image/png', quality: 0.92 })

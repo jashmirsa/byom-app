@@ -17,18 +17,25 @@ import { useAccount } from '../../context/AccountContext'
 import { useBooking } from '../../context/BookingContext'
 import { useAppConfig } from '../../context/AppConfigContext'
 import { formatGigTimeRange } from '../../lib/bookings'
+import { GuestlistBinManager, GuestlistQuickPick } from '../../components/guestlist/GuestlistBin'
 import { createGuestlistEntry,
   DEFAULT_TEMPLATE,
+  deleteGuestlistContact,
   deleteGuestlistEntry,
+  fetchGuestlistBin,
   fetchGuestlistEntries,
   fetchGuestlistTemplate,
   guestSerial,
+  isOnRoster,
+  markBinContactsInvited,
   markGuestlistEntriesSent,
   MAX_PLUS_ONES,
   PASS_TIERS,
   resolvePassStyle,
+  saveGuestToBin,
   selectableGigs,
   toEventInfo,
+  updateGuestlistContact,
   uploadVenueLogo,
 } from '../../lib/guestlist'
 import { isGuestlistEmailConnected, sendGuestPassEmail } from '../../lib/guestlistEmail'
@@ -50,6 +57,8 @@ export default function AddGuestlist() {
 
   const [selectedGigId, setSelectedGigId] = useState('')
   const [entries, setEntries] = useState([])
+  const [bin, setBin] = useState([])
+  const [batchBusy, setBatchBusy] = useState(false)
   const [template, setTemplate] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [venueLogoUrl, setVenueLogoUrl] = useState('')
@@ -64,11 +73,12 @@ export default function AddGuestlist() {
   useEffect(() => {
     if (!userId) return
     let active = true
-    Promise.all([fetchGuestlistEntries(userId), fetchGuestlistTemplate(userId)])
-      .then(([rows, tpl]) => {
+    Promise.all([fetchGuestlistEntries(userId), fetchGuestlistTemplate(userId), fetchGuestlistBin(userId)])
+      .then(([rows, tpl, contacts]) => {
         if (!active) return
         setEntries(rows)
         setTemplate(tpl)
+        setBin(contacts)
       })
       .catch((error) => active && setMessage({ tone: 'error', text: error.message }))
     return () => {
@@ -123,11 +133,87 @@ export default function AddGuestlist() {
       setEntries((current) => [...current, entry])
       setForm(EMPTY_FORM)
       setMessage({ tone: 'success', text: `${entry.guestName} added. Pass code ${entry.passCode}.` })
+      await rememberInBin(entry)
     } catch (error) {
       setMessage({ tone: 'error', text: error.message })
     } finally {
       setSaving(false)
     }
+  }
+
+  // The guest is already on the roster at this point, so a bin failure is reported without undoing the entry.
+  async function rememberInBin(entry) {
+    try {
+      const saved = await saveGuestToBin(
+        userId,
+        { fullName: entry.guestName, email: entry.guestEmail, phone: entry.guestPhone, passTier: entry.passTier },
+        bin,
+      )
+      setBin((current) => upsertBin(current, saved))
+    } catch (error) {
+      setMessage({ tone: 'error', text: `Guest added, but saving to the Guestlist Bin failed: ${error.message}` })
+    }
+  }
+
+  function pickContact(contact) {
+    setForm({
+      guestName: contact.fullName,
+      guestEmail: contact.email,
+      guestPhone: contact.phone,
+      plusOnes: 0,
+      passTier: contact.defaultTier,
+    })
+  }
+
+  // Creates a pass for each selected bin guest who is not already on this gig's roster.
+  async function addContactsToGig(contacts) {
+    if (!gig) return setMessage({ tone: 'error', text: 'Select a gig first.' })
+    const toAdd = contacts.filter((contact) => !isOnRoster(contact, roster))
+    if (!toAdd.length) return setMessage({ tone: 'error', text: 'Those guests are already on this gig.' })
+    setBatchBusy(true)
+    setMessage(null)
+    const added = []
+    let failure = ''
+    try {
+      for (const contact of toAdd) {
+        const entry = await createGuestlistEntry(userId, gig.id, {
+          guestName: contact.fullName,
+          guestEmail: contact.email,
+          guestPhone: contact.phone,
+          plusOnes: 0,
+          passTier: contact.defaultTier,
+          venueLogoUrl,
+        })
+        added.push({ entry, contact })
+      }
+    } catch (error) {
+      failure = error.message
+    }
+    if (added.length) {
+      setEntries((current) => [...current, ...added.map((item) => item.entry)])
+      try {
+        const invitedAt = new Date().toISOString()
+        await markBinContactsInvited(added.map((item) => item.contact.id), invitedAt)
+        setBin((current) =>
+          current.map((item) => (added.some((done) => done.contact.id === item.id) ? { ...item, lastInvitedAt: invitedAt } : item)),
+        )
+      } catch (error) {
+        failure = failure || `Guests added, but marking them invited failed: ${error.message}`
+      }
+    }
+    setBatchBusy(false)
+    if (failure) setMessage({ tone: 'error', text: `Added ${added.length} of ${toAdd.length}. ${failure}` })
+    else setMessage({ tone: 'success', text: `Added ${added.length} ${added.length === 1 ? 'guest' : 'guests'} to this gig.` })
+  }
+
+  async function saveBinContact(contactId, fields) {
+    const saved = await updateGuestlistContact(contactId, fields)
+    setBin((current) => upsertBin(current, saved))
+  }
+
+  async function removeBinContact(contactId) {
+    await deleteGuestlistContact(contactId)
+    setBin((current) => current.filter((item) => item.id !== contactId))
   }
 
   // Builds the props the pass needs for one guest, including the QR image.
@@ -265,6 +351,14 @@ export default function AddGuestlist() {
         >
           <h2 className="font-display text-lg font-semibold text-white">Add a guest</h2>
 
+          <GuestlistQuickPick
+            bin={bin}
+            roster={roster}
+            onPick={pickContact}
+            onAddSelected={addContactsToGig}
+            busy={batchBusy}
+          />
+
           <Field label="Full name">
             <input className={FIELD_INPUT} value={form.guestName} onChange={updateForm('guestName')} placeholder="e.g. Alex Morgan" required />
           </Field>
@@ -366,6 +460,17 @@ export default function AddGuestlist() {
         </section>
       </div>
 
+      <details className="group rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl sm:p-6">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+          <span className="font-display text-lg font-semibold text-white">Guestlist Bin</span>
+          <span className="text-xs text-zinc-400">{bin.length} saved {bin.length === 1 ? 'guest' : 'guests'}</span>
+        </summary>
+        <p className="mt-2 text-sm text-zinc-400">Guests are saved here automatically when you add them. Search, edit or remove them at any time.</p>
+        <div className="mt-5">
+          <GuestlistBinManager bin={bin} onSave={saveBinContact} onDelete={removeBinContact} />
+        </div>
+      </details>
+
       {preview && (
         <Modal title="Guest pass preview" onClose={() => setPreview(null)} widthClass="max-w-md">
           <div className="flex justify-center">
@@ -386,6 +491,10 @@ function Field({ label, children }) {
       <div className="mt-2">{children}</div>
     </label>
   )
+}
+
+function upsertBin(current, saved) {
+  return [...current.filter((item) => item.id !== saved.id), saved].sort((a, b) => a.fullName.localeCompare(b.fullName))
 }
 
 function Detail({ label, value }) {

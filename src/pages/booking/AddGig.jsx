@@ -16,9 +16,9 @@ export default function AddGig() {
   const [saving, setSaving] = useState(false)
 
   // Redirects to My Gigs only after the database confirms the gig row.
-  const save = async (values, withInvoice) => {
+  const save = async (values, withInvoice, options) => {
     setSaving(true)
-    const result = await addGig(values)
+    const result = await addGig(values, options)
     if (!result.ok) {
       setSaving(false)
       notify(`Gig not saved: ${result.error}`, 'error')
@@ -51,9 +51,10 @@ export default function AddGig() {
           initialValues={EMPTY_GIG}
           submitLabel="Save Changes"
           saving={saving}
-          onSubmit={(values) => save(values, false)}
+          showSavePromoter
+          onSubmit={(values, options) => save(values, false, options)}
           secondaryLabel="Save Gig & Generate Invoice"
-          onSecondarySubmit={(values) => save(values, true)}
+          onSecondarySubmit={(values, options) => save(values, true, options)}
         />
       </div>
     </>

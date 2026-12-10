@@ -156,7 +156,8 @@ function recordBooking(contact, details) {
 }
 
 // Upserts the venue and promoter for a saved gig, then links them both ways.
-function syncContactsForGig(contacts, gig) {
+// The promoter is only stored when savePromoter is true; the venue is always upserted.
+function syncContactsForGig(contacts, gig, { savePromoter = true } = {}) {
   const next = [...contacts]
   const details = { city: gig.city, phone: gig.promoterPhone, email: gig.promoterEmail }
 
@@ -171,7 +172,7 @@ function syncContactsForGig(contacts, gig) {
     venueId = venue.id
   }
 
-  if (!gig.promoterName) return next
+  if (!gig.promoterName || !savePromoter) return next
 
   let promoterId
   const promoterIndex = next.findIndex((contact) => isPromoter(contact) && sameName(contact.name, gig.promoterName))
@@ -308,10 +309,11 @@ export function BookingProvider({ children }) {
 
   // Each action resolves only after the database confirms the change.
   const addGig = useCallback(
-    async (input) => {
+    async (input, options = {}) => {
       const current = stateRef.current
       const gig = toGigRecord(input, newId())
-      const result = await commit({ gigs: [...current.gigs, gig], contacts: syncContactsForGig(current.contacts, gig) })
+      const contacts = syncContactsForGig(current.contacts, gig, options)
+      const result = await commit({ gigs: [...current.gigs, gig], contacts })
       if (!result.ok) return result
       return { ok: true, gig: result.state.gigs[result.state.gigs.length - 1] }
     },
