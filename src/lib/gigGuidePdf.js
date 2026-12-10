@@ -1,4 +1,3 @@
-import { renderElementToCanvas } from './exportCardPng'
 import { saveBlob } from './fileDelivery'
 
 export function gigGuideFileName(title, extension) {
@@ -9,13 +8,12 @@ export function gigGuideFileName(title, extension) {
   return `${slug || 'gig-guide'}.${extension}`
 }
 
-// Embeds the rendered card at 3x so the PDF matches the preview, including the photo fade and logo.
-export async function downloadGigGuidePdf(element, title) {
-  const canvas = await renderElementToCanvas(element, 3)
+// Embeds the composited master canvas, so the PDF matches the PNG and the preview.
+export async function downloadGigGuidePdf(canvas, title) {
   const { jsPDF } = await import('jspdf')
-  const width = element.offsetWidth
-  const height = element.offsetHeight
+  const width = canvas.width
+  const height = canvas.height
   const doc = new jsPDF({ unit: 'px', format: [width, height], orientation: height > width ? 'portrait' : 'landscape' })
-  doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, width, height)
+  doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, width, height)
   await saveBlob(doc.output('blob'), gigGuideFileName(title, 'pdf'))
 }

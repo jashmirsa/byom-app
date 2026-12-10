@@ -128,8 +128,9 @@
  *   - Shows flyer/header artwork, artist photo positioning
  *   - Displays all selected gigs with branding and watermark
  *   - Both PDF and PNG export available
- *   - The artist photo, pan, zoom, opacity and gradient overlay are baked into one
- *     PNG by composeCoverLayer (exportAssets.js) on the export clone, so PDF and PNG match the preview
+ *   - Built by renderGigGuideCanvas (gigGuideExport.js) on a native 1080px canvas: the artist photo
+ *     (pan, zoom, opacity) and gradient overlay are drawn directly, then html2canvas captures only the
+ *     transparent foreground (logo, text, gig list, watermark) and composites it on top. PDF and PNG share this output
  * 
  * Technical Implementation:
  * 

@@ -20,10 +20,17 @@ async function imageToDataUrl(src) {
   return canvas.toDataURL('image/png')
 }
 
-export async function toDataUrl(src) {
+// Appends a timestamp to remote URLs so the browser never reuses a cached non-CORS response.
+export function cacheBustedUrl(src) {
+  if (!/^https?:/i.test(src)) return src
+  return `${src}${src.includes('?') ? '&' : '?'}t=${Date.now()}`
+}
+
+export async function toDataUrl(src, { cacheBust = false } = {}) {
   if (src.startsWith('data:')) return src
+  const url = cacheBust ? cacheBustedUrl(src) : src
   try {
-    const response = await fetch(src, { mode: 'cors', credentials: 'omit' })
+    const response = await fetch(url, { mode: 'cors', credentials: 'omit', cache: cacheBust ? 'no-store' : 'default' })
     if (!response.ok) throw new Error(`Failed to fetch: ${response.status}`)
     const blob = await response.blob()
     return await new Promise((resolve, reject) => {
@@ -34,13 +41,23 @@ export async function toDataUrl(src) {
     })
   } catch (fetchError) {
     try {
-      return await imageToDataUrl(src)
+      return await imageToDataUrl(url)
     } catch {
       // Keep the original URL so the export still renders when the asset can't be read at all.
       console.warn(`Could not inline image ${src}:`, fetchError.message)
-      return src
+      return url
     }
   }
+}
+
+// Decoded image ready for ctx.drawImage. Rejects when the photo cannot be read, so callers never draw a blank layer.
+export async function loadExportImage(src) {
+  const url = await toDataUrl(src, { cacheBust: true })
+  const img = new Image()
+  img.crossOrigin = 'anonymous'
+  img.src = url
+  await img.decode()
+  return img
 }
 
 // Inlines <img> sources and CSS background-image URLs under root. Returns a function that restores the originals.
@@ -78,49 +95,6 @@ export async function waitForExportAssets(root) {
   await Promise.all(
     [...root.querySelectorAll('img')].map((img) => img.decode().catch(() => undefined)),
   )
-}
-
-// Bakes a cover-fitted photo, with pan, zoom and opacity, plus an optional overlay, into one bitmap at export size.
-// html2canvas ignores object-fit and mobile capture drops transformed layers, so the card shows this bitmap instead.
-// The maths mirrors CSS object-fit: cover, object-position, and scale() around the box centre.
-export async function composeCoverLayer({
-  src,
-  width,
-  height,
-  pixelRatio,
-  positionX,
-  positionY,
-  zoom,
-  opacity,
-  background,
-  drawOverlay,
-}) {
-  const img = new Image()
-  img.src = src
-  await img.decode()
-
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(width * pixelRatio)
-  canvas.height = Math.round(height * pixelRatio)
-  const ctx = canvas.getContext('2d')
-  ctx.scale(pixelRatio, pixelRatio)
-  ctx.fillStyle = background
-  ctx.fillRect(0, 0, width, height)
-
-  const cover = Math.max(width / img.naturalWidth, height / img.naturalHeight)
-  const drawWidth = img.naturalWidth * cover
-  const drawHeight = img.naturalHeight * cover
-  const offsetX = (width - drawWidth) * (positionX / 100)
-  const offsetY = (height - drawHeight) * (positionY / 100)
-  const centreX = width / 2 + (offsetX + drawWidth / 2 - width / 2) * zoom
-  const centreY = height / 2 + (offsetY + drawHeight / 2 - height / 2) * zoom
-
-  ctx.globalAlpha = opacity
-  ctx.drawImage(img, centreX - (drawWidth * zoom) / 2, centreY - (drawHeight * zoom) / 2, drawWidth * zoom, drawHeight * zoom)
-  ctx.globalAlpha = 1
-
-  drawOverlay?.(ctx, width, height)
-  return canvas.toDataURL('image/png')
 }
 
 // Keeps the requested pixel ratio unless the output would exceed the mobile canvas limit.
