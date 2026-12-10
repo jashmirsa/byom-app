@@ -6,7 +6,8 @@ import { useAppConfig } from '../../context/AppConfigContext'
 import { useToast } from '../../context/ToastContext'
 import { BUTTON_GHOST, FIELD_INPUT } from '../../lib/classes'
 import {
-  DEFAULT_HOMEPAGE, HEADER_LOGO_HEIGHT_MAX, HEADER_LOGO_HEIGHT_MIN, HOMEPAGE_LOGO_MAX_BYTES, HOMEPAGE_LOGO_TYPES, uploadHomepageLogo,
+  DEFAULT_HOMEPAGE, HEADER_LOGO_HEIGHT_MAX, HEADER_LOGO_HEIGHT_MIN, HOMEPAGE_LOGO_MAX_BYTES, HOMEPAGE_LOGO_TYPES,
+  HOMEPAGE_PREVIEW_MAX_BYTES, HOMEPAGE_PREVIEW_TYPES, uploadFeaturePreview, uploadHomepageLogo,
 } from '../../lib/homepageSettings'
 
 const SURFACE = 'rounded-2xl border border-white/[0.08] bg-[#111114] p-5'
@@ -167,6 +168,43 @@ export function ColorsEditor({ draft, setField }) {
   </Section>
 }
 
+function FeaturePreviewUploader({ url, onChange }) {
+  const { notify } = useToast()
+  const inputRef = useRef(null)
+  const [uploading, setUploading] = useState(false)
+
+  const handleFile = async (file) => {
+    const extension = file && HOMEPAGE_PREVIEW_TYPES[file.type]
+    if (!extension) return notify('Choose a PNG, JPG or WebP image.', 'error')
+    if (file.size > HOMEPAGE_PREVIEW_MAX_BYTES) return notify('Preview images must be 3 MB or smaller.', 'error')
+    setUploading(true)
+    try {
+      onChange(await uploadFeaturePreview(file, extension))
+      notify('Preview uploaded. Save & publish to make it live.', 'success')
+    } catch (error) {
+      console.error('Feature preview upload failed:', error)
+      notify(error.message, 'error')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  return <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-xs text-zinc-400">Hover preview image</p>
+      {url
+        ? <img src={url} alt="" className="h-12 w-20 rounded-lg border border-white/10 object-cover object-top" />
+        : <span className="text-[11px] text-zinc-500">None</span>}
+    </div>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" disabled={uploading} onClick={() => inputRef.current?.click()} className={`${BUTTON_GHOST} rounded-full px-4 py-2 text-xs`}><Upload className="h-3.5 w-3.5" />{uploading ? 'Uploading…' : url ? 'Replace image' : 'Upload image'}</button>
+      {url && <button type="button" disabled={uploading} onClick={() => onChange('')} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-zinc-300 hover:bg-white/5"><X className="h-3.5 w-3.5" />Remove</button>}
+    </div>
+    <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { handleFile(event.target.files[0]); event.target.value = '' }} />
+    <p className="text-[11px] text-zinc-500">PNG, JPG or WebP, up to 3 MB. Shows on hover (or tap on touch screens).</p>
+  </div>
+}
+
 export function FeaturesEditor({ draft, setField, onFocus }) {
   const section = draft.featuresSection
   const update = (patch) => setField('featuresSection', { ...section, ...patch })
@@ -185,6 +223,7 @@ export function FeaturesEditor({ draft, setField, onFocus }) {
         <TextField label="Link text (optional)" value={card.linkText} onChange={(event) => updateCard(index, { linkText: event.target.value })} />
         <TextField label="Link (optional)" placeholder="/card/byom or https://…" value={card.linkHref} onChange={(event) => updateCard(index, { linkHref: event.target.value })} />
       </div>
+      <FeaturePreviewUploader url={card.previewImageUrl} onChange={(value) => updateCard(index, { previewImageUrl: value })} />
     </div>)}
   </Section>
 }

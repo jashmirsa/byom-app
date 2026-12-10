@@ -19,31 +19,41 @@ function DashboardPreview({ showcase }) {
   </div>
 }
 
+const BLEED_MASK = {
+  maskImage: 'linear-gradient(to bottom, black 55%, transparent 100%)',
+  WebkitMaskImage: 'linear-gradient(to bottom, black 55%, transparent 100%)',
+}
+const BLEED_FADE = { background: 'linear-gradient(to bottom, rgba(9,9,11,0) 40%, rgba(9,9,11,0.75) 78%, #09090b 100%)' }
+
 export default function HomepageHero({ settings, onOpenAuth }) {
   const hero = normalizeHomepage(settings)
   const [headline, ...headlineRest] = hero.heroTitle.split('\n')
   const youtubeId = hero.bgMediaType === 'youtube' ? parseYouTubeId(hero.youtubeUrl) : null
   const videoOpacity = { opacity: hero.heroVideoOpacity / 100 }
 
-  return <section data-section="hero" className="landing-grid relative isolate overflow-hidden border-b border-white/[0.06]">
+  return <section data-section="hero" className="landing-grid relative isolate border-b border-white/[0.06]">
     <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_20%_20%,rgba(255,255,255,0.07),transparent_36%),radial-gradient(ellipse_at_85%_50%,rgba(255,255,255,0.045),transparent_34%)]" />
-    {youtubeId && (
-      <div aria-hidden="true" style={{ ...videoOpacity, containerType: 'size' }} className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <iframe
-          key={youtubeId}
-          title="Background video"
-          src={`https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=1&loop=1&playlist=${youtubeId}&controls=0&showinfo=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&disablekb=1`}
-          allow="autoplay; encrypted-media"
-          tabIndex={-1}
-          style={{ width: 'max(100cqw, 177.78cqh)', height: 'max(100cqh, 56.25cqw)' }}
-          className="absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 border-0"
-        />
+    {(youtubeId || (hero.bgMediaType === 'upload' && hero.heroVideoUrl)) && (
+      <div aria-hidden="true" style={{ ...BLEED_MASK, ...videoOpacity, containerType: 'size' }} className="pointer-events-none absolute inset-x-0 -bottom-24 top-0 -z-10 overflow-hidden">
+        {youtubeId ? (
+          <iframe
+            key={youtubeId}
+            title="Background video"
+            src={`https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=1&loop=1&playlist=${youtubeId}&controls=0&showinfo=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&disablekb=1`}
+            allow="autoplay; encrypted-media"
+            tabIndex={-1}
+            style={{ width: 'max(100cqw, 177.78cqh)', height: 'max(100cqh, 56.25cqw)' }}
+            className="absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 border-0"
+          />
+        ) : (
+          <video key={hero.heroVideoUrl} src={hero.heroVideoUrl} autoPlay muted loop playsInline className="absolute inset-0 h-full w-full object-cover" />
+        )}
       </div>
     )}
-    {!youtubeId && hero.bgMediaType === 'upload' && hero.heroVideoUrl && (
-      <video key={hero.heroVideoUrl} src={hero.heroVideoUrl} autoPlay muted loop playsInline aria-hidden="true" style={videoOpacity} className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover" />
-    )}
     <div aria-hidden="true" style={{ background: gradientBackground(hero) }} className="pointer-events-none absolute inset-0 -z-10" />
+    {(youtubeId || (hero.bgMediaType === 'upload' && hero.heroVideoUrl)) && (
+      <div aria-hidden="true" style={BLEED_FADE} className="pointer-events-none absolute inset-x-0 -bottom-24 top-0 -z-10" />
+    )}
 
     {hero.promoBannerEnabled && (hero.promoText || hero.promoBadge) && (
       <div className="relative z-10 flex justify-center px-4 pt-6 sm:px-6">

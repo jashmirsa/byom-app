@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useState } from 'react'
 import { ArrowRight, BadgeCheck, CalendarDays, Camera, CircleDollarSign, Network } from 'lucide-react'
 import { useAppConfig } from '../../context/AppConfigContext'
 import HomepageHero from './HomepageHero'
@@ -24,6 +25,47 @@ const HEADER_BUTTON_CLASS = {
 const HEADER_BUTTON_SOLID_STYLE = { backgroundColor: 'var(--hp-accent)', color: 'var(--hp-accent-text)' }
 
 const EYEBROW = 'text-[10px] font-medium tracking-[0.2em] text-[var(--hp-muted)] uppercase'
+
+const FEATURE_SCRIM_STYLE = { background: 'linear-gradient(to bottom, rgba(9,9,11,0.82), rgba(9,9,11,0.7) 50%, rgba(9,9,11,0.92))' }
+
+// Cards with a preview image reveal it on hover, or on tap for touch screens. Cards without one render without the reveal layers.
+function FeatureCard({ card, index, Icon, span, openAuth }) {
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const hasPreview = Boolean(card.previewImageUrl)
+  const revealed = hasPreview && previewOpen
+  const togglePreview = () => hasPreview && setPreviewOpen((open) => !open)
+
+  return <article
+    id={index === 5 ? 'talent-card' : undefined}
+    style={{ animationDelay: `${index * 70}ms` }}
+    onClick={(event) => { if (!event.target.closest('a, button')) togglePreview() }}
+    className={`animate-fade-up scroll-mt-24 group relative overflow-hidden rounded-2xl border border-[var(--hp-border)] bg-[var(--hp-card)] p-6 transition duration-300 hover:-translate-y-1 hover:border-white/20 ${span} ${hasPreview ? 'cursor-pointer' : ''}`}
+  >
+    {hasPreview && <>
+      <img
+        src={card.previewImageUrl}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-top transition duration-300 ease-out ${revealed ? 'scale-100 opacity-100' : 'scale-[1.04] opacity-0 group-hover:scale-100 group-hover:opacity-100'}`}
+      />
+      <div aria-hidden="true" style={FEATURE_SCRIM_STYLE} className={`pointer-events-none absolute inset-0 transition duration-300 ease-out ${revealed ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />
+    </>}
+    <div className="relative z-10">
+      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]"><Icon className="h-4 w-4 text-[var(--hp-text)]" /></span>
+      {card.eyebrow && <p className={`${EYEBROW} mt-5`}>{card.eyebrow}</p>}
+      <h3 className={`${card.eyebrow ? 'mt-2' : 'mt-5'} text-sm font-semibold text-[var(--hp-text)]`}>{card.title}</h3>
+      <p className="mt-2 text-sm leading-6 text-[var(--hp-muted)]">{card.text}</p>
+      {card.linkText && card.linkHref && <HomepageLink href={card.linkHref} onOpenAuth={openAuth} className="mt-5 inline-flex items-center gap-2 text-xs font-medium text-[var(--hp-text)] hover:opacity-80">{card.linkText} <ArrowRight className="h-3.5 w-3.5" /></HomepageLink>}
+    </div>
+    {hasPreview && <button
+      type="button"
+      aria-pressed={previewOpen}
+      onClick={(event) => { event.stopPropagation(); togglePreview() }}
+      className="absolute right-4 top-4 z-20 rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-[10px] font-medium text-zinc-200 backdrop-blur transition hover:bg-white/10"
+    >{previewOpen ? 'Hide preview' : 'Preview'}</button>}
+  </article>
+}
 
 // Uploaded homepage logo when set, otherwise the logo synced from App Studio.
 function HomepageLogo({ url, height }) {
@@ -62,28 +104,21 @@ export default function HomepageView({ settings, onOpenAuth, sticky = true }) {
 
     <HomepageHero settings={page} onOpenAuth={openAuth} />
 
-    <section id="features" data-section="features" className="scroll-mt-24 mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
+    <section id="features" data-section="features" className="relative z-10 scroll-mt-24 mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
       <div className="max-w-xl">
         <p className={EYEBROW}>{features.eyebrow}</p>
         <h2 className="mt-4 font-display text-2xl font-semibold text-[var(--hp-text)] sm:text-3xl">{features.title}</h2>
         <p className="mt-4 text-sm leading-6 text-[var(--hp-muted)]">{features.subtitle}</p>
       </div>
       <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        {features.cards.map((card, index) => {
-          const Icon = FEATURE_ICONS[index] ?? BadgeCheck
-          return <article
-            key={index}
-            id={index === 5 ? 'talent-card' : undefined}
-            style={{ animationDelay: `${index * 70}ms` }}
-            className={`animate-fade-up scroll-mt-24 group relative overflow-hidden rounded-2xl border border-[var(--hp-border)] bg-[var(--hp-card)] p-6 transition duration-300 hover:-translate-y-1 hover:border-white/20 ${FEATURE_SPANS[index] ?? 'lg:col-span-1'}`}
-          >
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]"><Icon className="h-4 w-4 text-[var(--hp-text)]" /></span>
-            {card.eyebrow && <p className={`${EYEBROW} mt-5`}>{card.eyebrow}</p>}
-            <h3 className={`${card.eyebrow ? 'mt-2' : 'mt-5'} text-sm font-semibold text-[var(--hp-text)]`}>{card.title}</h3>
-            <p className="mt-2 text-sm leading-6 text-[var(--hp-muted)]">{card.text}</p>
-            {card.linkText && card.linkHref && <HomepageLink href={card.linkHref} onOpenAuth={openAuth} className="mt-5 inline-flex items-center gap-2 text-xs font-medium text-[var(--hp-text)] hover:opacity-80">{card.linkText} <ArrowRight className="h-3.5 w-3.5" /></HomepageLink>}
-          </article>
-        })}
+        {features.cards.map((card, index) => <FeatureCard
+          key={index}
+          card={card}
+          index={index}
+          Icon={FEATURE_ICONS[index] ?? BadgeCheck}
+          span={FEATURE_SPANS[index] ?? 'lg:col-span-1'}
+          openAuth={openAuth}
+        />)}
       </div>
     </section>
 

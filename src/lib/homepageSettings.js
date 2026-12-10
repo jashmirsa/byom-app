@@ -7,6 +7,8 @@ export const HOMEPAGE_MEDIA_BUCKET = 'homepage-media'
 export const HOMEPAGE_VIDEO_MAX_BYTES = 50 * 1024 * 1024
 export const HOMEPAGE_LOGO_MAX_BYTES = 1024 * 1024
 export const HOMEPAGE_LOGO_TYPES = { 'image/png': 'png', 'image/svg+xml': 'svg', 'image/webp': 'webp' }
+export const HOMEPAGE_PREVIEW_MAX_BYTES = 3 * 1024 * 1024
+export const HOMEPAGE_PREVIEW_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 export const HEADER_LOGO_HEIGHT_MIN = 28
 export const HEADER_LOGO_HEIGHT_MAX = 56
 
@@ -21,7 +23,7 @@ export const GRADIENT_ANGLES = [
 
 const LINK = (label, href) => ({ label, href })
 const STEP = (label, title) => ({ label, title, text: '' })
-const CARD = (title, text, eyebrow = '', linkText = '', linkHref = '') => ({ eyebrow, title, text, linkText, linkHref })
+const CARD = (title, text, eyebrow = '', linkText = '', linkHref = '') => ({ eyebrow, title, text, linkText, linkHref, previewImageUrl: '' })
 
 export const DEFAULT_HEADER_CONFIG = {
   navLinks: [LINK('Features', '#features'), LINK('Talent Card', '#talent-card'), LINK('How It Works', '#how-it-works')],
@@ -328,6 +330,11 @@ export async function uploadHomepageVideo(file, extension, onProgress) {
 // Uploads the header logo to homepage-media. Returns the public URL with a cache-busting query.
 export function uploadHomepageLogo(file, extension) {
   return uploadRawFile(file, `logo/${Date.now()}.${extension}`, { bucket: HOMEPAGE_MEDIA_BUCKET, contentType: file.type })
+}
+
+// Uploads a bento card screenshot to homepage-media. Returns the public URL with a cache-busting query.
+export function uploadFeaturePreview(file, extension) {
+  return uploadRawFile(file, `features/${Date.now()}.${extension}`, { bucket: HOMEPAGE_MEDIA_BUCKET, contentType: file.type })
 }
 
 export async function removeHomepageMedia(url) {
