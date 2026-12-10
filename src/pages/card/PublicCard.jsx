@@ -256,7 +256,7 @@ export default function PublicCard({ username: routeUsername } = {}) {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--app-bg)] px-4 py-6 sm:px-6 sm:py-10 md:py-16">
+    <div className="min-h-screen bg-[var(--app-bg)] px-4 pb-6 pt-16 sm:px-6 sm:pb-10 md:pb-16">
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-6">
         <CardProfile
           owner={owner}

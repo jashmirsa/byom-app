@@ -85,7 +85,7 @@ export default function PublicGallery() {
     <div className="min-h-screen bg-[var(--app-bg)]">
       {/* Header */}
       <div className="glass sticky top-0 z-40 border-b border-white/5 backdrop-blur-xl">
-        <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl px-4 pb-4 pt-16 sm:px-6 lg:px-8">
           <div className="flex items-center gap-4">
             <button
               type="button"

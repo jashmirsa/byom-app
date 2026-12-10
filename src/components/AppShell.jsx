@@ -19,6 +19,7 @@ import GigReminderPopup from './GigReminderPopup'
 import BrandLogo from './BrandLogo'
 import { isDesktopApp, isNativeApp } from '../utils/platform'
 import BetaFeedbackModal from './BetaFeedbackModal'
+import { GlobalBackButtonSlot } from './GlobalBackButton'
 
 const DESKTOP_QUERY = '(min-width: 1024px)'
 const COMPACT_PILL = 'flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2 py-1.5 text-xs text-white/60 transition hover:text-white'
@@ -236,6 +237,7 @@ export default function AppShell() {
         )}
 
         <main className="mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-12">
+          <GlobalBackButtonSlot className={hideTopGlassBar ? 'md:pl-12 lg:pl-0' : ''} />
           <Outlet />
         </main>
 

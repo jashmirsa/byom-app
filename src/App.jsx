@@ -1,6 +1,7 @@
 ﻿import { Navigate, Route, Routes } from 'react-router-dom'
 import AppShell from './components/AppShell'
 import DjOnlyGate from './components/DjOnlyGate'
+import GlobalBackButton, { BackButtonSlotProvider } from './components/GlobalBackButton'
 import { SECTIONS } from './data/navigation'
 import PlaceholderPage from './pages/PlaceholderPage'
 import NotFound from './pages/NotFound'
@@ -102,6 +103,8 @@ const PAGE_COMPONENTS = {
 
 export default function App() {
   return (
+    <BackButtonSlotProvider>
+      <GlobalBackButton />
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/download" element={<DownloadApp />} />
@@ -154,6 +157,7 @@ export default function App() {
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </BackButtonSlotProvider>
   )
 }
 

@@ -220,9 +220,37 @@ function createWindow() {
   })
   mainWindow = window
 
+  const openInternalUrl = (internalUrl) => {
+    const target = new URL(internalUrl)
+    const currentOrigin = new URL(window.webContents.getURL() || 'about:blank').origin
+    if (currentOrigin !== target.origin) {
+      void window.loadURL(internalUrl)
+      return
+    }
+    const path = `${target.pathname}${target.search}${target.hash}`
+    void window.webContents
+      .executeJavaScript(`(() => {
+        const idx = (window.history.state && window.history.state.idx) || 0
+        window.history.pushState({ usr: null, key: Math.random().toString(36).slice(2, 10), idx: idx + 1 }, '', ${JSON.stringify(path)})
+        window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
+      })()`)
+      .catch(() => window.loadURL(internalUrl))
+  }
+
+  window.on('app-command', (_event, command) => {
+    if (command === 'browser-backward' && window.webContents.canGoBack()) window.webContents.goBack()
+  })
+
+  window.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.alt && input.key === 'ArrowLeft' && window.webContents.canGoBack()) {
+      event.preventDefault()
+      window.webContents.goBack()
+    }
+  })
+
   window.webContents.setWindowOpenHandler(({ url }) => {
     const internalUrl = getTrustedInternalUrl(url)
-    if (internalUrl) void window.loadURL(internalUrl)
+    if (internalUrl) openInternalUrl(internalUrl)
     else openExternalUrl(url)
     return { action: 'deny' }
   })

@@ -145,7 +145,7 @@ export default function PublicEpk() {
   return (
     <main className="min-h-screen bg-[#08090c] text-white">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#08090c]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 pb-4 pt-16 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             {owner.brandKit.profilePicture ? <img src={owner.brandKit.profilePicture} alt="" className="h-11 w-11 rounded-full border border-white/15 object-cover" /> : <div className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 font-display text-sm">{name.slice(0, 1).toUpperCase()}</div>}
             <div className="min-w-0"><div className="flex items-center gap-2"><h1 className="truncate font-display text-sm font-semibold uppercase tracking-wide sm:text-base">{name}</h1>{owner.isVerified && <VerifiedBadge className="h-4 w-4" />}</div><p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-zinc-400">Press Media Kit</p></div>
