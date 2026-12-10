@@ -7,7 +7,7 @@ import { useBooking } from '../context/BookingContext'
 import { useInvoices } from '../context/InvoiceContext'
 import { useToast } from '../context/ToastContext'
 import { BUTTON_GHOST } from '../lib/classes'
-import { GIG_STATUSES, formatGigDate, formatGigFee, toGigFormValues } from '../lib/bookings'
+import { GIG_STATUSES, formatGigDate, formatGigFee, formatGigTimeRange, toGigFormValues } from '../lib/bookings'
 import { getEffectiveStatus } from '../lib/invoices'
 import { formatMoney, startOfToday, toIsoDate } from '../lib/format'
 
@@ -86,7 +86,7 @@ export default function GigDetailModal({ gig, onClose }) {
 
           <dl className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <DetailRow label="Date">{formatGigDate(gig.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</DetailRow>
-            <DetailRow label="Set time">{gig.time || 'To be confirmed'}</DetailRow>
+            <DetailRow label="Time">{formatGigTimeRange(gig) || 'To be confirmed'}</DetailRow>
             <DetailRow label="Venue">{gig.venue}</DetailRow>
             <DetailRow label="City">{gig.city}</DetailRow>
             <DetailRow label="Promoter">{gig.promoterName || 'Not added'}</DetailRow>

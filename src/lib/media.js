@@ -1,4 +1,3 @@
-import { cardStats, profile } from '../data/mockData'
 import { DEFAULT_LINKS, SOCIAL_LINK_FIELDS } from './brandKit'
 
 export const PHOTO_CATEGORIES = ['Press Shot', 'Live', 'Portrait', 'Brand']
@@ -28,24 +27,24 @@ export function createId(prefix) {
   return `${prefix}-${random}`
 }
 
-// Tags and highlights differ by account type, so both are stored per role.
+// Tags and highlights differ by account type, so both are stored per role. New accounts start blank.
 export function createDefaultPressKit() {
   return {
-    displayName: profile.name,
-    tagline: profile.tagline.dj,
-    location: profile.location,
+    displayName: '',
+    tagline: '',
+    location: '',
     shortBio: '',
-    fullBio: profile.bio,
+    fullBio: '',
     tags: {
-      dj: ['Afro-house', 'Deep house'],
-      influencer: ['Lifestyle', 'Music'],
+      dj: [],
+      influencer: [],
     },
     highlights: {
-      dj: cardStats.dj.map((stat) => ({ id: createId('hl'), label: stat.label, value: stat.value })),
-      influencer: cardStats.influencer.map((stat) => ({ id: createId('hl'), label: stat.label, value: stat.value })),
+      dj: [],
+      influencer: [],
     },
     links: { ...DEFAULT_LINKS },
-    bookingEmail: profile.email,
+    bookingEmail: '',
     selectedImageIds: [],
     showFeaturedMixes: true,
     theme: 'dark',

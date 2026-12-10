@@ -156,7 +156,7 @@ export async function downloadPressKitPdf({ kit, role, photos, mixes, verified =
     y += drawPdfLogo(doc, logo, { x: MARGIN, y, maxWidth: 200, maxHeight: 56 }) + 18
   }
   const nameY = y
-  const nameLabel = (kit.displayName || 'Artist').toUpperCase()
+  const nameLabel = kit.displayName.toUpperCase()
   writeText(nameLabel, { size: 36, bold: true, lineHeight: 1.1, gap: 4 })
   if (verified) {
     setStyle(36, { bold: true })
@@ -164,7 +164,8 @@ export async function downloadPressKitPdf({ kit, role, photos, mixes, verified =
   }
   if (!mediaOnly) {
     writeText(kit.tagline, { size: 13, color: palette.muted, gap: 6 })
-    writeText(`${roleLabel} · ${kit.location}`, { size: 9.5, color: palette.muted, gap: 12 })
+  const subline = [roleLabel, kit.location].filter(Boolean).join(' · ')
+  writeText(subline, { size: 9.5, color: palette.muted, gap: 12 })
   }
   doc.setDrawColor(...palette.muted)
   doc.setLineWidth(0.6)

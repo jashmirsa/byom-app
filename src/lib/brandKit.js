@@ -1,5 +1,3 @@
-import { profile } from '../data/mockData'
-
 // Shared by Brand Kit, Press Kit, public cards and the admin card editor.
 // Each key doubles as the platform id used by SocialPlatformIcon.
 export const SOCIAL_LINK_FIELDS = [
@@ -17,23 +15,6 @@ export const SOCIAL_LINK_FIELDS = [
 ]
 
 export const DEFAULT_LINKS = Object.fromEntries(SOCIAL_LINK_FIELDS.map((field) => [field.key, '']))
-
-export function createDefaultBrandKit() {
-  return {
-    displayName: profile.name,
-    username: profile.username,
-    tagline: profile.tagline.dj,
-    bio: profile.bio,
-    location: profile.location,
-    bookingEmail: profile.email,
-    phone: '',
-    defaultCurrency: 'ZAR',
-    profilePicture: '',
-    coverPhoto: '',
-    logo: '',
-    links: { ...DEFAULT_LINKS },
-  }
-}
 
 // Empty brand kit used when a new account is created (sign-up or admin).
 export function createBlankBrandKit(overrides = {}) {

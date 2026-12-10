@@ -81,13 +81,13 @@ export default function ContactForm({ contacts = [], initial = null, isSaving = 
 
       <FormField label="Phone">
         {(id) => (
-          <input id={id} type="tel" value={values.phone} onChange={setField('phone')} placeholder="+27 31 555 0100" className={FIELD_INPUT} />
+          <input id={id} type="tel" value={values.phone} onChange={setField('phone')} placeholder="e.g. +27 00 000 0000" className={FIELD_INPUT} />
         )}
       </FormField>
 
       <FormField label="Email">
         {(id) => (
-          <input id={id} type="email" value={values.email} onChange={setField('email')} placeholder="bookings@example.com" className={FIELD_INPUT} />
+          <input id={id} type="email" value={values.email} onChange={setField('email')} placeholder="bookings@yourdomain.com" className={FIELD_INPUT} />
         )}
       </FormField>
 

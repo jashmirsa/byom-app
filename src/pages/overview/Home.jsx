@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { CalendarDays } from 'lucide-react'
 import GigDetailModal from '../../components/GigDetailModal'
+import EmptyStateCard from '../../components/EmptyStateCard'
 import GlassCard from '../../components/GlassCard'
 import PageHeader from '../../components/PageHeader'
 import RevenueSnapshot from '../../components/RevenueSnapshot'
 import HolographicMemberCard from '../../components/HolographicMemberCard'
+import SameDayItineraryCard from '../../components/SameDayItineraryCard'
 import { useAccount } from '../../context/AccountContext'
 import { useAdmin } from '../../context/AdminContext'
 import { useBooking } from '../../context/BookingContext'
 import { useInvoices } from '../../context/InvoiceContext'
 import { useNetworking } from '../../context/NetworkingContext'
-import { isPastGig, sortGigs } from '../../lib/bookings'
+import { buildSameDayItineraries, isPastGig, sortGigs } from '../../lib/bookings'
 import {
   buildInfluencerItems,
   countActiveCampaigns,
@@ -55,6 +58,7 @@ export default function Home() {
   const sortedGigs = sortGigs(gigs)
   const upcomingGigs = sortedGigs.filter((gig) => !isPastGig(gig, today))
   const nextGig = upcomingGigs[0] ?? null
+  const itineraries = buildSameDayItineraries(upcomingGigs, today)
   const selectedGig = gigs.find((gig) => gig.id === selectedGigId) ?? null
   const gigItems = upcomingGigs.map((gig) => ({
     id: gig.id,
@@ -120,6 +124,24 @@ export default function Home() {
             </h3>
             <span className="text-xs text-zinc-500">{items.length} scheduled</span>
           </div>
+          {isDJ && itineraries.length > 0 && (
+            <div className="mt-4 space-y-4">
+              {itineraries.map((itinerary) => (
+                <SameDayItineraryCard key={itinerary.date} itinerary={itinerary} />
+              ))}
+            </div>
+          )}
+          {items.length === 0 ? (
+            <div className="mt-4">
+              <EmptyStateCard
+                icon={CalendarDays}
+                title={isDJ ? 'No gigs scheduled yet' : 'No campaigns or gigs yet'}
+                description={isDJ ? 'Add your first booking and it will appear here.' : 'Campaigns you add will show up here.'}
+                actionLabel={isDJ ? 'Add your first booking' : undefined}
+                actionTo={isDJ ? '/booking/add-gig' : undefined}
+              />
+            </div>
+          ) : (
           <ul className="mt-4 space-y-3">
             {items.map((item, index) => (
               <li
@@ -168,6 +190,7 @@ export default function Home() {
               </li>
             ))}
           </ul>
+          )}
         </GlassCard>
 
         <div className="min-w-0 animate-fade-up animation-delay-150 xl:col-span-5">

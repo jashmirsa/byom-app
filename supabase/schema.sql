@@ -66,15 +66,13 @@ create trigger profiles_guard
   before update on public.profiles
   for each row execute function public.guard_profile_privileges();
 
--- Creates the profile on sign-up. The Jashmir account is granted the admin role and verification.
+-- Creates the profile on sign-up. Every new account starts as a pending user. Admin roles are granted manually.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
-declare
-  is_owner boolean := lower(new.email) = 'jashmir@pianoland.co.za';
 begin
   insert into public.profiles (
     id, username, display_name, account_type, city, booking_email,
@@ -87,9 +85,9 @@ begin
     coalesce(new.raw_user_meta_data ->> 'account_type', 'dj'),
     coalesce(new.raw_user_meta_data ->> 'city', ''),
     coalesce(new.raw_user_meta_data ->> 'booking_email', new.email),
-    case when is_owner then 'admin' else 'user' end,
-    case when is_owner then 'approved' else 'pending' end,
-    is_owner
+    'user',
+    'pending',
+    false
   );
   return new;
 end;

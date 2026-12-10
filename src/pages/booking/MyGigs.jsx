@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import ByomTipPill from '../../components/ByomTipPill'
+import EmptyStateCard from '../../components/EmptyStateCard'
 import GigCard from '../../components/GigCard'
 import GigDetailModal from '../../components/GigDetailModal'
 import PageHeader from '../../components/PageHeader'
 import { getGuideHref } from '../../data/helpGuidesData'
+import SameDayItineraryCard from '../../components/SameDayItineraryCard'
 import { useBooking } from '../../context/BookingContext'
-import { GIG_FILTERS, isPastGig, matchesGigFilter, sortGigs } from '../../lib/bookings'
+import { GIG_FILTERS, buildSameDayItineraries, isPastGig, matchesGigFilter, sortGigs } from '../../lib/bookings'
 import { BUTTON_GHOST, BUTTON_PRIMARY } from '../../lib/classes'
 import { startOfToday } from '../../lib/format'
 
@@ -23,6 +25,7 @@ export default function MyGigs() {
   const today = startOfToday()
   const sorted = sortGigs(gigs)
   const upcoming = sorted.filter((gig) => !isPastGig(gig, today))
+  const itineraries = buildSameDayItineraries(gigs, today)
   const filtered = sorted.filter((gig) => matchesGigFilter(gig, filter, today))
   const selectedGig = gigs.find((gig) => gig.id === selectedId)
 
@@ -66,8 +69,22 @@ export default function MyGigs() {
           )}
         </div>
 
+        {itineraries.length > 0 && (
+          <div className="mb-4 space-y-4">
+            {itineraries.map((itinerary) => (
+              <SameDayItineraryCard key={itinerary.date} itinerary={itinerary} />
+            ))}
+          </div>
+        )}
+
         {upcoming.length === 0 ? (
-          <p className="glass rounded-2xl p-6 text-sm text-zinc-300">No upcoming gigs. Add one to fill your calendar.</p>
+          <EmptyStateCard
+            icon={CalendarDays}
+            title="No gigs scheduled yet"
+            description="Add your first booking and it will show up here, ready to track."
+            actionLabel="Add your first booking"
+            actionTo="/booking/add-gig"
+          />
         ) : (
           <div
             ref={carouselRef}

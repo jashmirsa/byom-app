@@ -58,7 +58,7 @@ export default function RecentInvoices({ filter = 'All', onOpen, onDownload, lim
                   const result = await setInvoiceStatus(invoice.id, event.target.value)
                   if (!result.ok) notify(`Status not saved: ${result.error}`, 'error')
                 }}
-                className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:ring-1 focus:ring-white/40"
+                className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-200 transition focus:border-white/50 focus:outline-none focus:ring-2 focus:ring-white/25"
               >
                 <option value="Pending">Pending</option>
                 <option value="Paid">Paid</option>

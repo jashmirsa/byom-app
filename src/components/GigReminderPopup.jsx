@@ -4,7 +4,7 @@ import GigDetailModal from './GigDetailModal'
 import Modal from './Modal'
 import { useBooking } from '../context/BookingContext'
 import { BUTTON_GHOST, BUTTON_PRIMARY } from '../lib/classes'
-import { formatGigDate } from '../lib/bookings'
+import { formatGigDate, formatGigTimeRange } from '../lib/bookings'
 import { startOfToday, toIsoDate } from '../lib/format'
 import {
   REMINDER_LABELS,
@@ -62,7 +62,7 @@ export default function GigReminderPopup() {
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-zinc-300">
                   <CalendarDays className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   {formatGigDate(current.gig.date, { weekday: 'long', day: 'numeric', month: 'long' })}
-                  {current.gig.time ? ` · ${current.gig.time}` : ''}
+                  {formatGigTimeRange(current.gig) ? ` · ${formatGigTimeRange(current.gig)}` : ''}
                 </p>
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-zinc-300">
                   <MapPin className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />

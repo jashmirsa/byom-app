@@ -5,7 +5,6 @@ import GlassCard from '../../components/GlassCard'
 import PageHeader from '../../components/PageHeader'
 import { useAccount } from '../../context/AccountContext'
 import { useInvoices } from '../../context/InvoiceContext'
-import { initialAlerts } from '../../data/mockData'
 import { formatMoney, startOfToday, toIsoDate } from '../../lib/format'
 import { buildInvoiceAlerts } from '../../lib/invoices'
 
@@ -23,7 +22,7 @@ export default function QuickActions() {
   const today = startOfToday()
   const todayIso = toIsoDate(today)
   // Invoice alerts derive from invoice state; only the resolved flag is kept locally.
-  const alerts = [...buildInvoiceAlerts(invoices, today, todayIso), ...initialAlerts].map((alert) => ({
+  const alerts = buildInvoiceAlerts(invoices, today, todayIso).map((alert) => ({
     ...alert,
     resolved: resolvedIds.includes(alert.id),
   }))

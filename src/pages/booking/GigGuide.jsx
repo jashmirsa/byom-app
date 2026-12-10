@@ -416,28 +416,32 @@ export default function GigGuide() {
           >
             {style.artistPhoto && (
               <>
-                <div
-                  className="absolute inset-0"
+                <img
+                  src={style.artistPhoto}
+                  alt=""
                   aria-hidden="true"
+                  crossOrigin="anonymous"
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                   style={{
-                    backgroundImage: `url("${style.artistPhoto}")`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: `${style.photoPosX}% ${style.photoPosY}%`,
+                    zIndex: 0,
+                    objectPosition: `${style.photoPosX}% ${style.photoPosY}%`,
                     opacity: style.photoOpacity / 100,
                     transform: `scale(${style.photoZoom})`,
                     transformOrigin: 'center center',
                   }}
                 />
                 <div
-                  className="absolute inset-0"
+                  className="pointer-events-none absolute inset-0"
                   aria-hidden="true"
                   style={{
+                    zIndex: 1,
                     background: `linear-gradient(90deg, ${INK} 0%, rgba(9,11,16,0.9) 35%, rgba(9,11,16,0.3) 80%, rgba(9,11,16,0.15) 100%), linear-gradient(0deg, ${INK} 0%, rgba(9,11,16,0) 45%)`,
                   }}
                 />
               </>
             )}
-            <div className="pointer-events-none relative z-10 flex flex-col gap-6">
+            <div className="pointer-events-none relative flex flex-col gap-6" style={{ zIndex: 2 }}>
               {brandKit.logo ? (
                 <div className="flex flex-col gap-2 self-start bg-transparent">
                   <img

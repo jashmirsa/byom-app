@@ -34,6 +34,8 @@
   Megaphone,
   ShieldCheck,
   SlidersHorizontal,
+  Send,
+  Ticket,
   UserPlus,
   Users,
   UserRound,
@@ -82,6 +84,17 @@ export const SECTIONS = [
       { id: 'add-gig', label: 'Add New Gig', icon: CalendarPlus, path: '/booking/add-gig', description: 'Log a new booking with date, venue and fee.', hidden: true },
       { id: 'venues-db', label: 'Venue & Promoter Database', icon: MapPin, path: '/booking/venues', description: 'Contacts for venues and promoters you work with.' },
       { id: 'gig-guide', label: 'Generate Gig Guide', icon: FileText, path: '/booking/gig-guide', description: 'Build a shareable guide for each gig.' },
+    ],
+  },
+  {
+    id: 'guestlist',
+    slug: 'guestlist',
+    label: 'Guestlist',
+    icon: Ticket,
+    djOnly: true,
+    pages: [
+      { id: 'guestlist-manage', label: 'Add Guestlist', icon: UserPlus, path: '/guestlist/manage', description: 'Add guests to a gig and generate branded passes.' },
+      { id: 'guestlist-broadcast', label: 'Send Guestlist Broadcast', icon: Send, path: '/guestlist/broadcast', description: 'Design the guest email and send passes to your list.' },
     ],
   },
   {
@@ -246,7 +259,8 @@ export function findSectionForPath(pathname) {
   return SECTIONS.find((section) => section.pages.some((item) => item.path === pathname)) ?? null
 }
 
-// Keeps saved IDs that still exist (in saved order, without duplicates), then appends any new IDs at the end.
+// Keeps saved IDs that still exist (in saved order, without duplicates). Missing default IDs are inserted
+// right after their default predecessor, so new sections such as Guestlist sit beside Booking Planner.
 function mergeIdOrder(savedIds, defaultIds) {
   const known = new Set(defaultIds)
   const seen = new Set()
@@ -257,9 +271,19 @@ function mergeIdOrder(savedIds, defaultIds) {
       merged.push(id)
     }
   }
-  for (const id of defaultIds) {
-    if (!seen.has(id)) merged.push(id)
-  }
+  defaultIds.forEach((id, index) => {
+    if (seen.has(id)) return
+    let insertAt = 0
+    for (let previous = index - 1; previous >= 0; previous -= 1) {
+      const position = merged.indexOf(defaultIds[previous])
+      if (position !== -1) {
+        insertAt = position + 1
+        break
+      }
+    }
+    merged.splice(insertAt, 0, id)
+    seen.add(id)
+  })
   return merged
 }
 

@@ -3,68 +3,7 @@
  * Handles CORS-safe image inlining, font readiness, layout expansion, and clean UI filtering.
  */
 import { saveBlob } from './fileDelivery'
-
-/**
- * Converts an image URL to a data: URL by fetching as a blob
- * @param {string} src - The image source URL
- * @returns {Promise<string>} Data URL or original src if fetch fails
- */
-async function imageToDataUrl(src) {
-  try {
-    // Skip if already a data URL
-    if (src.startsWith('data:')) return src
-
-    const response = await fetch(src, { mode: 'cors' })
-    if (!response.ok) throw new Error(`Failed to fetch: ${response.status}`)
-
-    const blob = await response.blob()
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(reader.result)
-      reader.onerror = reject
-      reader.readAsDataURL(blob)
-    })
-  } catch (error) {
-    // If fetch fails, return the original src to avoid breaking the export
-    console.warn(`Could not inline image ${src}:`, error.message)
-    return src
-  }
-}
-
-/**
- * Temporarily inlines all images in an element as data: URLs for CORS-safe export
- * @param {HTMLElement} element - The DOM element containing images
- * @returns {Promise<Map>} A map of original srcs for restoration
- */
-async function inlineImages(element) {
-  const images = element.querySelectorAll('img')
-  const originals = new Map()
-
-  for (const img of images) {
-    const originalSrc = img.src
-    if (originalSrc) {
-      originals.set(img, originalSrc)
-      try {
-        const dataUrl = await imageToDataUrl(originalSrc)
-        img.src = dataUrl
-      } catch (error) {
-        console.warn(`Failed to inline image ${originalSrc}:`, error.message)
-      }
-    }
-  }
-
-  return originals
-}
-
-/**
- * Restores original image sources
- * @param {Map} originals - Map of images to their original sources
- */
-function restoreImages(originals) {
-  originals.forEach((src, img) => {
-    img.src = src
-  })
-}
+import { exportPixelRatio, inlineExportAssets, waitForExportAssets } from './exportAssets'
 
 /**
  * Temporarily removes layout constraints to show full content
@@ -135,24 +74,26 @@ export async function exportCardAsImage(element, filename = 'byom-card.png') {
 
   const { toBlob } = await import('html-to-image')
 
-  let imageOriginals
+  let restoreAssets
   let layoutOriginals
 
   try {
-    // Wait for all fonts to load before capturing
-    if (document.fonts?.ready) {
-      await document.fonts.ready
-    }
-
-    // Inline all images to avoid CORS issues
-    imageOriginals = await inlineImages(element)
+    // Inline images and CSS backgrounds as data URLs, then wait until everything is decoded
+    restoreAssets = await inlineExportAssets(element)
+    await waitForExportAssets(element)
 
     // Expand layout to show full content (remove truncation/clipping)
     layoutOriginals = expandLayout(element)
 
+    // Lock the output size so mobile viewport scaling cannot shift or clip the card
+    const width = element.offsetWidth
+    const height = element.offsetHeight
+
     // Export with high pixel ratio and dark background
     const blob = await toBlob(element, {
-      pixelRatio: 3,
+      width,
+      height,
+      pixelRatio: exportPixelRatio(width, height, 3),
       cacheBust: true,
       backgroundColor: '#0D0E12',
       filter: (node) => {
@@ -168,8 +109,8 @@ export async function exportCardAsImage(element, filename = 'byom-card.png') {
     await saveBlob(blob, filename)
   } finally {
     // Always restore original state, even if export failed
-    if (imageOriginals) {
-      restoreImages(imageOriginals)
+    if (restoreAssets) {
+      restoreAssets()
     }
     if (layoutOriginals) {
       restoreLayout(layoutOriginals)

@@ -53,8 +53,15 @@ $message = clean_block($data['message'] ?? '', 5000);
 $subject = mb_substr('New Booking Enquiry: ' . ($eventName !== '' ? $eventName : 'Untitled event') . ' — ' . ($senderName !== '' ? $senderName : 'Unknown sender'), 0, 200);
 $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
 
+// Configure the sending address with BYOM_FROM_EMAIL on the server. The app URL defaults to this host.
+$fromEmail = filter_var(clean_line(getenv('BYOM_FROM_EMAIL') ?: ''), FILTER_VALIDATE_EMAIL);
+if ($fromEmail === false) {
+    respond(500, ['ok' => false, 'error' => 'Booking emails are not configured (BYOM_FROM_EMAIL).']);
+}
+$appUrl = rtrim(getenv('BYOM_APP_URL') ?: 'https://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'), '/');
+
 $headers = [
-    'From: B.Y.O.M Bookings <bookings@jashmir.com>',
+    'From: B.Y.O.M Bookings <' . $fromEmail . '>',
     'Reply-To: ' . $senderEmail,
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8',
@@ -83,7 +90,7 @@ $body = implode("\r\n", [
     $message !== '' ? $message : 'No message provided.',
     '',
     'Reply directly to this email to respond to the sender.',
-    'View notifications: https://byom.jashmir.com/notifications',
+    'View notifications: ' . $appUrl . '/notifications',
     '',
     '— B.Y.O.M Bookings',
 ]);

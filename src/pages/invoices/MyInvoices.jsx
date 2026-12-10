@@ -164,7 +164,7 @@ export default function MyInvoices() {
       aria-label={`Status for ${invoice.number}`}
       value={status}
       onChange={(event) => handleStatus(invoice, event.target.value)}
-      className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-200 backdrop-blur-xl focus:ring-1 focus:ring-white/40 focus:outline-none"
+      className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-200 backdrop-blur-xl transition focus:border-white/50 focus:outline-none focus:ring-2 focus:ring-white/25"
     >
       {INVOICE_STATUSES.map((option) => (
         <option key={option} value={option}>
@@ -227,7 +227,7 @@ export default function MyInvoices() {
           value={filter}
           onChange={setFilter}
         />
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <label className="relative block sm:w-72">
             <span className="sr-only">Search invoices</span>
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500" strokeWidth={1.75} aria-hidden="true" />

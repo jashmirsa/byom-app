@@ -114,10 +114,23 @@ export default function PressKit() {
 
   const exportPdf = async () => {
     if (!pdfEnabled) return
+    // Press kit fields fall back to the account profile, so a new user's saved details still appear.
+    const kit = {
+      ...pressKit,
+      displayName: pressKit.displayName || brandKit.displayName,
+      tagline: pressKit.tagline || brandKit.tagline,
+      location: pressKit.location || brandKit.location,
+      fullBio: pressKit.fullBio || brandKit.bio,
+      bookingEmail: pressKit.bookingEmail || brandKit.bookingEmail,
+    }
+    if (!kit.displayName?.trim()) {
+      notify('Add your name in the press kit details before exporting the PDF.', 'error')
+      return
+    }
     setIsExporting(true)
     try {
       await downloadPressKitPdf({
-        kit: pressKit,
+        kit,
         role,
         photos: selectedPhotos,
         mixes: featuredMixes,
@@ -344,7 +357,7 @@ export default function PressKit() {
                 type="email"
                 value={pressKit.bookingEmail}
                 onChange={field('bookingEmail')}
-                placeholder="bookings@example.com"
+                placeholder="bookings@yourdomain.com"
                 wide
               />
             </div>

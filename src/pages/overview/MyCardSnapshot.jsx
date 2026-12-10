@@ -8,18 +8,33 @@ import SocialPlatformIcon from '../../components/SocialPlatformIcon'
 import { useAccount } from '../../context/AccountContext'
 import { useToast } from '../../context/ToastContext'
 import VerifiedBadge from '../../components/VerifiedBadge'
-import { cardReadiness, cardStats } from '../../data/mockData'
 import { SOCIAL_LINK_FIELDS } from '../../lib/brandKit'
 import { BUTTON_GHOST } from '../../lib/classes'
 import { toHref } from '../../lib/media'
 import { exportCardAsImage } from '../../lib/exportCardAsImage'
 
+const isFilled = (value) => (Array.isArray(value) ? value.length > 0 : String(value ?? '').trim() !== '')
+const percentFilled = (values) => (values.length ? Math.round((values.filter(isFilled).length / values.length) * 100) : 0)
+
 export default function MyCardSnapshot() {
-  const { isDJ, brandKit, isVerified } = useAccount()
+  const { brandKit, isVerified } = useAccount()
   const { notify } = useToast()
-  const roleKey = isDJ ? 'dj' : 'influencer'
   const cardPath = `/card/${brandKit.username}`
   const shareUrl = `${window.location.origin}${cardPath}`
+  const linkValues = Object.values(brandKit.links ?? {})
+  const cardStats = [
+    { label: 'Genres', value: String(brandKit.genres?.length ?? 0) },
+    { label: 'Links added', value: String(linkValues.filter(isFilled).length) },
+    { label: 'Photos added', value: String([brandKit.profilePicture, brandKit.coverPhoto].filter(isFilled).length) },
+  ]
+  const cardReadiness = [
+    {
+      label: 'Profile',
+      value: percentFilled([brandKit.displayName, brandKit.username, brandKit.tagline, brandKit.bio, brandKit.location, brandKit.bookingEmail]),
+    },
+    { label: 'Media', value: percentFilled([brandKit.profilePicture, brandKit.coverPhoto]) },
+    { label: 'Links', value: percentFilled(linkValues) },
+  ]
   const initials = brandKit.displayName
     .split(' ')
     .map((part) => part[0])
@@ -166,7 +181,7 @@ export default function MyCardSnapshot() {
 
         <div className="flex flex-col gap-4 lg:col-span-3">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {cardStats[roleKey].map((stat) => (
+            {cardStats.map((stat) => (
               <GlassCard key={stat.label} className="p-5">
                 <p className="text-xs text-zinc-400">{stat.label}</p>
                 <p className="mt-2 font-display text-2xl font-semibold text-white">{stat.value}</p>
@@ -177,7 +192,7 @@ export default function MyCardSnapshot() {
           <GlassCard className="flex-1">
             <h3 className="text-sm font-medium text-white">Profile readiness</h3>
             <div className="mt-6 grid grid-cols-1 justify-items-center gap-6 sm:grid-cols-3">
-              {cardReadiness[roleKey].map((item) => (
+              {cardReadiness.map((item) => (
                 <ProgressRing key={item.label} value={item.value} label={item.label} />
               ))}
             </div>

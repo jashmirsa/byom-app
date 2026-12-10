@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { initialLinks } from '../data/mockData'
-import { createBlankBrandKit, DEFAULT_CARD_VISIBILITY } from '../lib/brandKit'
+import { createBlankBrandKit, DEFAULT_CARD_VISIBILITY, normalizeSlug } from '../lib/brandKit'
 import { DEFAULT_THEME_SETTINGS, applyThemeSettings, THEME_PRESETS } from '../lib/themeSettings'
 import { supabase } from '../lib/supabase'
 import { errorMessage } from '../lib/persistRows'
@@ -126,7 +125,7 @@ export function AccountProvider({ children }) {
     [updateCurrent],
   )
 
-  // Links live on the profile row. The localStorage copy is a per-browser backup used only when the row is null.
+  // Links start empty for new accounts. The localStorage copy is a per-browser backup used only when the row is null.
   const userId = currentUser?.id ?? null
   const remoteLinks = currentUser?.importantLinks
   const [linkState, setLinkState] = useState({ userId: null, links: [] })
@@ -137,11 +136,10 @@ export function AccountProvider({ children }) {
     setLinkState(linkStateRef.current)
   }, [])
 
-  // Starter links appear only while the profile has never saved links (null).
   useEffect(() => {
     if (!userId || linkStateRef.current.userId === userId) return
     const backup = loadJson(`byom_important_links_${userId}`, null)
-    setLinksFor(userId, remoteLinks ?? backup ?? initialLinks)
+    setLinksFor(userId, remoteLinks ?? backup ?? [])
   }, [userId, remoteLinks, setLinksFor])
 
   const importantLinks = userId && linkState.userId === userId ? linkState.links : null

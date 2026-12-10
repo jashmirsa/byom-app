@@ -3,23 +3,24 @@ import { useLocation } from 'react-router-dom'
 import { useAccount } from '../context/AccountContext'
 import { useToast } from '../context/ToastContext'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
-import { profile } from '../data/mockData'
 import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 
-export const SHARE_LINK = `${window.location.origin}/card/${profile.username}`
-
 export default function ProfileHero() {
-  const { isDJ } = useAccount()
+  const { isDJ, brandKit, currentUser } = useAccount()
   const { pathname } = useLocation()
   const { notify } = useToast()
   const activeSection = useNavigationOrder().resolvePath(pathname).section
   const heading = !activeSection || activeSection.id === 'overview' ? 'Dashboard' : activeSection.label
-  const firstName = profile.name.split(' ')[0]
-  const initial = profile.name.charAt(0)
+  const name = brandKit.displayName?.trim() ?? ''
+  const firstName = name.split(' ')[0] || 'there'
+  const initial = name.charAt(0).toUpperCase() || '?'
+  const contactEmail = brandKit.bookingEmail || currentUser?.email || ''
+  const shareLink = brandKit.username ? `${window.location.origin}/card/${brandKit.username}` : ''
 
   const handleShare = async () => {
+    if (!shareLink) return notify('Set a username in Brand Kit to share your profile.', 'error')
     try {
-      await navigator.clipboard.writeText(SHARE_LINK)
+      await navigator.clipboard.writeText(shareLink)
       notify('Profile link copied to clipboard')
     } catch {
       notify('Could not copy the link. Copy it from the address above.', 'error')
@@ -52,13 +53,14 @@ export default function ProfileHero() {
             Occupation : <span className="font-semibold text-white">{isDJ ? ACCOUNT_TYPE_LABELS.dj : ACCOUNT_TYPE_LABELS.influencer}</span>
           </p>
           <p>
-            Based in : <span className="font-semibold text-white">{profile.location}</span>
+            Based in : <span className="font-semibold text-white">{brandKit.location || '—'}</span>
           </p>
-          <p className="normal-case tracking-normal text-zinc-400">{profile.email}</p>
+          {contactEmail && <p className="normal-case tracking-normal text-zinc-400">{contactEmail}</p>}
           <button
             type="button"
             onClick={handleShare}
-            className="mt-1 inline-flex items-center gap-1.5 font-semibold text-white underline-offset-4 transition hover:underline"
+            disabled={!shareLink}
+            className="mt-1 inline-flex items-center gap-1.5 font-semibold text-white underline-offset-4 transition hover:underline disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Share2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             Share profile

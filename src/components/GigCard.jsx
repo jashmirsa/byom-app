@@ -1,5 +1,5 @@
 import { CalendarDays, MapPin } from 'lucide-react'
-import { formatGigDate, formatGigFee, hasGigPassed } from '../lib/bookings'
+import { formatGigDate, formatGigFee, formatGigTimeRange, hasGigPassed } from '../lib/bookings'
 import GigInvoiceAction from './GigInvoiceAction'
 
 const STATUS_TONES = {
@@ -53,7 +53,7 @@ export default function GigCard({ gig, onOpen, className = '' }) {
         </div>
       </div>
       <div className="mt-auto flex items-center justify-between text-xs text-zinc-300">
-        <span>{gig.time || 'Time TBC'}</span>
+        <span>{formatGigTimeRange(gig) || 'Time TBC'}</span>
         <span className="font-display font-semibold text-white">{formatGigFee(gig)}</span>
       </div>
       <GigInvoiceAction gig={gig} className="w-full justify-center" />

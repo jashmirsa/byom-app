@@ -7,11 +7,11 @@ import { useAccount } from '../../context/AccountContext'
 import { useToast } from '../../context/ToastContext'
 import { useSaveAction } from '../../hooks/useSaveAction'
 import { linkCategories } from '../../data/mockData'
+import { FIELD_INPUT } from '../../lib/classes'
 
 const EMPTY_FORM = { label: '', url: '', category: linkCategories[0] }
 
-const inputClass =
-  'w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none transition focus:border-white/30 focus:bg-white/[0.07]'
+const inputClass = FIELD_INPUT
 
 export default function ImportantLinks() {
   const { importantLinks, addImportantLink, updateImportantLink, deleteImportantLink, moveImportantLink, saveImportantLinks } =

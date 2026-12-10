@@ -11,6 +11,7 @@ export const LOGO_SCALE_MAX = 150
 export const BRANDING_KEY = 'app_branding'
 export const FEATURES_KEY = 'app_features'
 export const HERO_PROMO_KEY = 'hero_promo'
+export const HERO_FLOATING_CARD_KEY = 'show_hero_floating_card'
 export const HERO_PROMO_DISMISS_KEY = 'byom_hero_promo_dismissed'
 export const LAYOUT_KEY = 'sidebar_nav_order'
 
@@ -151,6 +152,11 @@ export function normalizeFeatures(value) {
     }
   }
   return features
+}
+
+// Defaults to shown: only an explicit false hides the landing hero's floating dashboard card.
+export function normalizeHeroFloatingCard(value) {
+  return value !== false
 }
 
 // Copy fields only; toggling enabled does not republish a dismissed spotlight.

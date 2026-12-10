@@ -13,6 +13,8 @@ import MyGigs from './pages/booking/MyGigs'
 import AddGig from './pages/booking/AddGig'
 import VenuesDatabase from './pages/booking/VenuesDatabase'
 import GigGuide from './pages/booking/GigGuide'
+import AddGuestlist from './pages/guestlist/AddGuestlist'
+import GuestlistBroadcast from './pages/guestlist/GuestlistBroadcast'
 import DjPrep from './pages/dj/DjPrep'
 import CreateInvoice from './pages/invoices/CreateInvoice'
 import MyInvoices from './pages/invoices/MyInvoices'
@@ -68,6 +70,8 @@ const PAGE_COMPONENTS = {
   'add-gig': AddGig,
   'venues-db': VenuesDatabase,
   'gig-guide': GigGuide,
+  'guestlist-manage': AddGuestlist,
+  'guestlist-broadcast': GuestlistBroadcast,
   'dj-prep': DjPrep,
   'my-invoices': MyInvoices,
   'create-invoice': CreateInvoice,

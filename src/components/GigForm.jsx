@@ -84,7 +84,7 @@ export default function GigForm({
     <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 gap-5 md:grid-cols-2">
       {textField('eventName', 'Event name', { placeholder: 'Sunset Sessions' }, true)}
       {textField('venue', 'Venue name', { placeholder: 'The Rooftop' })}
-      {textField('city', 'City', { placeholder: 'Durban' })}
+      {textField('city', 'City', { placeholder: 'e.g. Cape Town' })}
 
       <FormField label="Date" error={errors.date}>
         {(id) => (
@@ -99,15 +99,21 @@ export default function GigForm({
         )}
       </FormField>
 
-      <FormField label="Set time">
+      <FormField label="Start Time" error={errors.time}>
         {(id) => (
-          <input id={id} type="time" value={values.time} onChange={setField('time')} className={FIELD_INPUT} />
+          <input id={id} type="time" value={values.time} onChange={setField('time')} className={FIELD_INPUT} aria-invalid={Boolean(errors.time)} />
         )}
       </FormField>
 
-      {textField('promoterName', 'Promoter name', { placeholder: 'Nova Events' })}
-      {textField('promoterPhone', 'Promoter phone', { type: 'tel', placeholder: '+27 31 555 0100' })}
-      {textField('promoterEmail', 'Promoter email', { type: 'email', placeholder: 'promoter@example.com' }, true)}
+      <FormField label="End Time" error={errors.endTime}>
+        {(id) => (
+          <input id={id} type="time" value={values.endTime} onChange={setField('endTime')} className={FIELD_INPUT} aria-invalid={Boolean(errors.endTime)} />
+        )}
+      </FormField>
+
+      {textField('promoterName', 'Promoter name', { placeholder: 'e.g. Promoter or agency name' })}
+      {textField('promoterPhone', 'Promoter phone', { type: 'tel', placeholder: 'e.g. +27 00 000 0000' })}
+      {textField('promoterEmail', 'Promoter email', { type: 'email', placeholder: 'e.g. promoter@yourdomain.com' }, true)}
 
       <FormField label="Fee amount" error={errors.fee}>
         {(id) => (

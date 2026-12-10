@@ -1,16 +1,9 @@
-import { createBlankBrandKit, createDefaultBrandKit, DEFAULT_CARD_VISIBILITY } from './brandKit'
+import { createBlankBrandKit, DEFAULT_CARD_VISIBILITY } from './brandKit'
 import { DEFAULT_THEME_SETTINGS } from './themeSettings'
 
 export const ROLES = { ADMIN: 'admin', USER: 'user' }
 export const STATUSES = { PENDING: 'pending', APPROVED: 'approved', SUSPENDED: 'suspended' }
 export const MIN_PASSWORD_LENGTH = 6
-
-// Jashmir is the single admin account. The retired admin@pianoland.co.za record is folded into it.
-export const UNIFIED_ADMIN_ID = 'user-jashmir'
-export const UNIFIED_ADMIN_EMAIL = 'jashmir@pianoland.co.za'
-export const DEMO_ADMIN_PASSWORD = 'byom123'
-export const LEGACY_ADMIN_ID = 'user-admin'
-export const LEGACY_ADMIN_EMAIL = 'admin@pianoland.co.za'
 
 export const normalizeEmail = (value = '') => value.trim().toLowerCase()
 
@@ -68,53 +61,4 @@ export function createUserRecord({
     cardVisibility: { ...DEFAULT_CARD_VISIBILITY, ...cardVisibility },
     createdAt,
   }
-}
-
-// Seed accounts for the demo. The legacy single-user account (byom.account.v1) migrates into Jashmir.
-export function createSeedUsers(legacyAccount = null) {
-  const createdAt = '2026-01-01T00:00:00.000Z'
-  const jashmirKit = { ...createDefaultBrandKit(), ...legacyAccount?.brandKit }
-  return [
-    createUserRecord({
-      id: UNIFIED_ADMIN_ID,
-      email: UNIFIED_ADMIN_EMAIL,
-      password: DEMO_ADMIN_PASSWORD,
-      role: ROLES.ADMIN,
-      status: STATUSES.APPROVED,
-      isVerified: true,
-      accountType: legacyAccount?.accountType ?? 'dj',
-      brandKit: jashmirKit,
-      themeSettings: legacyAccount?.themeSettings,
-      cardVisibility: legacyAccount?.cardVisibility,
-      createdAt,
-    }),
-    createUserRecord({
-      id: 'user-maya',
-      email: 'maya@creator.co.za',
-      password: 'byom123',
-      role: ROLES.USER,
-      status: STATUSES.PENDING,
-      isVerified: false,
-      accountType: 'influencer',
-      brandKit: createBlankBrandKit({
-        displayName: 'Maya Creates',
-        username: 'maya-creates',
-        tagline: 'Lifestyle and music creator',
-        location: 'Cape Town, South Africa',
-        bookingEmail: 'maya@creator.co.za',
-      }),
-      createdAt,
-    }),
-  ]
-}
-
-// Idempotent: safe to run on every load until no legacy admin record remains.
-export function unifyAdminAccount(users) {
-  return users
-    .filter((user) => user.id !== LEGACY_ADMIN_ID && user.email !== LEGACY_ADMIN_EMAIL)
-    .map((user) =>
-      user.email === UNIFIED_ADMIN_EMAIL
-        ? { ...user, role: ROLES.ADMIN, status: STATUSES.APPROVED, isVerified: true, accountType: 'dj' }
-        : user,
-    )
 }

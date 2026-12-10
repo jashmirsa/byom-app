@@ -291,7 +291,7 @@ export default function CreateInvoice() {
               label="Subject / Project name"
               value={form.subject}
               onChange={(event) => patch({ subject: event.target.value })}
-              placeholder="e.g. ICC Durban DJ Set / Summer Campaign"
+              placeholder="e.g. Summer Campaign / Club Set"
               wide
             />
             <TextField

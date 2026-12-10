@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDownRight, ArrowRight, Camera, Compass, Mic2, Music2, Network } from 'lucide-react'
+import { useAppConfig } from '../../context/AppConfigContext'
 import AutoplayVideo from './AutoplayVideo'
 import HomepageLink, { ACCENT_BUTTON_PROPS } from './HomepageLink'
 import { gradientBackground, normalizeHomepage, parseYouTubeId } from '../../lib/homepageSettings'
@@ -27,10 +28,15 @@ const BLEED_MASK = {
 const BLEED_FADE = { background: 'linear-gradient(to bottom, rgba(9,9,11,0) 40%, rgba(9,9,11,0.75) 78%, #09090b 100%)' }
 
 export default function HomepageHero({ settings, onOpenAuth }) {
+  const { showHeroFloatingCard } = useAppConfig()
   const hero = normalizeHomepage(settings)
   const [headline, ...headlineRest] = hero.heroTitle.split('\n')
   const youtubeId = hero.bgMediaType === 'youtube' ? parseYouTubeId(hero.youtubeUrl) : null
   const videoOpacity = { opacity: hero.heroVideoOpacity / 100 }
+  // Without the floating card the copy sits in a single centred column instead of leaving an empty right-hand gap.
+  const heroLayout = showHeroFloatingCard
+    ? 'mx-auto grid min-h-[680px] max-w-7xl items-center gap-14 px-4 py-20 sm:px-6 md:py-28 lg:grid-cols-[0.95fr_1.05fr] lg:px-8'
+    : 'mx-auto grid max-w-3xl items-center gap-14 px-4 py-20 sm:px-6 md:py-28 lg:px-8'
 
   return <section data-section="hero" className="landing-grid relative isolate border-b border-white/[0.06]">
     <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_20%_20%,rgba(255,255,255,0.07),transparent_36%),radial-gradient(ellipse_at_85%_50%,rgba(255,255,255,0.045),transparent_34%)]" />
@@ -75,7 +81,7 @@ export default function HomepageHero({ settings, onOpenAuth }) {
       </div>
     )}
 
-    <div className="mx-auto grid min-h-[680px] max-w-7xl items-center gap-14 px-4 py-20 sm:px-6 md:py-28 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
+    <div className={heroLayout}>
       <div className="animate-fade-up">
         <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-medium tracking-[0.2em] text-zinc-300"><span className="h-1.5 w-1.5 rounded-full bg-white" /> ARTIST &amp; CREATOR HUB</span>
         <h1 className="mt-7 max-w-2xl font-display text-4xl leading-[1.18] font-semibold tracking-tight text-[var(--hp-text)] sm:text-5xl lg:text-6xl">
@@ -93,7 +99,7 @@ export default function HomepageHero({ settings, onOpenAuth }) {
         </div>
         <div className="mt-9 flex items-center gap-3 text-xs text-[var(--hp-muted)]"><span className="flex -space-x-2"><span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#09090b] bg-[#252529]"><Music2 className="h-3 w-3" /></span><span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#09090b] bg-[#303034]"><Camera className="h-3 w-3" /></span><span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#09090b] bg-[#3a3a3f]"><Network className="h-3 w-3" /></span></span><span>Built for the people behind the sound and the story.</span></div>
       </div>
-      <DashboardPreview showcase={hero} />
+      {showHeroFloatingCard && <DashboardPreview showcase={hero} />}
     </div>
     <a href="#features" aria-label="Scroll to features" className="absolute bottom-5 left-1/2 hidden -translate-x-1/2 text-zinc-600 transition hover:text-white md:block"><ArrowDownRight className="h-5 w-5" /></a>
   </section>
