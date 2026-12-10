@@ -20,7 +20,7 @@ async function imageToDataUrl(src) {
   return canvas.toDataURL('image/png')
 }
 
-async function toDataUrl(src) {
+export async function toDataUrl(src) {
   if (src.startsWith('data:')) return src
   try {
     const response = await fetch(src, { mode: 'cors', credentials: 'omit' })
@@ -78,6 +78,49 @@ export async function waitForExportAssets(root) {
   await Promise.all(
     [...root.querySelectorAll('img')].map((img) => img.decode().catch(() => undefined)),
   )
+}
+
+// Bakes a cover-fitted photo, with pan, zoom and opacity, plus an optional overlay, into one bitmap at export size.
+// html2canvas ignores object-fit and mobile capture drops transformed layers, so the card shows this bitmap instead.
+// The maths mirrors CSS object-fit: cover, object-position, and scale() around the box centre.
+export async function composeCoverLayer({
+  src,
+  width,
+  height,
+  pixelRatio,
+  positionX,
+  positionY,
+  zoom,
+  opacity,
+  background,
+  drawOverlay,
+}) {
+  const img = new Image()
+  img.src = src
+  await img.decode()
+
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(width * pixelRatio)
+  canvas.height = Math.round(height * pixelRatio)
+  const ctx = canvas.getContext('2d')
+  ctx.scale(pixelRatio, pixelRatio)
+  ctx.fillStyle = background
+  ctx.fillRect(0, 0, width, height)
+
+  const cover = Math.max(width / img.naturalWidth, height / img.naturalHeight)
+  const drawWidth = img.naturalWidth * cover
+  const drawHeight = img.naturalHeight * cover
+  const offsetX = (width - drawWidth) * (positionX / 100)
+  const offsetY = (height - drawHeight) * (positionY / 100)
+  const centreX = width / 2 + (offsetX + drawWidth / 2 - width / 2) * zoom
+  const centreY = height / 2 + (offsetY + drawHeight / 2 - height / 2) * zoom
+
+  ctx.globalAlpha = opacity
+  ctx.drawImage(img, centreX - (drawWidth * zoom) / 2, centreY - (drawHeight * zoom) / 2, drawWidth * zoom, drawHeight * zoom)
+  ctx.globalAlpha = 1
+
+  drawOverlay?.(ctx, width, height)
+  return canvas.toDataURL('image/png')
 }
 
 // Keeps the requested pixel ratio unless the output would exceed the mobile canvas limit.

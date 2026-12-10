@@ -18,6 +18,7 @@ import { hasGigPassed, sortGigs, formatGigDate } from '../../lib/bookings'
 import { BUTTON_GHOST, BUTTON_PRIMARY, FIELD_INPUT } from '../../lib/classes'
 import { addDays, parseIsoDate, startOfToday, toIsoDate } from '../../lib/format'
 import { withExportClone } from '../../lib/fileDelivery'
+import { composeCoverLayer, exportPixelRatio, toDataUrl } from '../../lib/exportAssets'
 
 // Fixed export width in px, so downloads match on every device regardless of the preview's responsive width.
 const EXPORT_WIDTH = 560
@@ -59,6 +60,52 @@ function gigDateParts(isoDate) {
   return {
     dayMonth: formatGigDate(isoDate, { day: '2-digit', month: 'short' }),
     weekday: formatGigDate(isoDate, { weekday: 'short' }),
+  }
+}
+
+// Mirrors the preview overlay: a left-to-right fade stacked over a bottom-to-top fade.
+function drawGuideOverlay(ctx, width, height) {
+  const bottomFade = ctx.createLinearGradient(0, height, 0, 0)
+  bottomFade.addColorStop(0, INK)
+  bottomFade.addColorStop(0.45, 'rgba(9,11,16,0)')
+  ctx.fillStyle = bottomFade
+  ctx.fillRect(0, 0, width, height)
+
+  const sideFade = ctx.createLinearGradient(0, 0, width, 0)
+  sideFade.addColorStop(0, INK)
+  sideFade.addColorStop(0.35, 'rgba(9,11,16,0.9)')
+  sideFade.addColorStop(0.8, 'rgba(9,11,16,0.3)')
+  sideFade.addColorStop(1, 'rgba(9,11,16,0.15)')
+  ctx.fillStyle = sideFade
+  ctx.fillRect(0, 0, width, height)
+}
+
+// Bakes the artist photo (pan, zoom, opacity) and the overlay into one bitmap on the detached export clone.
+// html2canvas ignores object-fit and mobile capture drops transformed layers, so the export shows this bitmap.
+// If the photo cannot be read cross-origin, the clone keeps its CSS layers, so the export never fails.
+async function prepareGuideClone(clone, style) {
+  const photo = clone.querySelector(':scope > img[aria-hidden="true"]')
+  const overlay = clone.querySelector(':scope > div[aria-hidden="true"]')
+  if (!photo || !overlay) return
+  const width = clone.offsetWidth
+  const height = clone.offsetHeight
+  try {
+    photo.src = await composeCoverLayer({
+      src: await toDataUrl(style.artistPhoto),
+      width,
+      height,
+      pixelRatio: exportPixelRatio(width, height, 3),
+      positionX: style.photoPosX,
+      positionY: style.photoPosY,
+      zoom: style.photoZoom,
+      opacity: style.photoOpacity / 100,
+      background: INK,
+      drawOverlay: drawGuideOverlay,
+    })
+    photo.style.cssText = `position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none`
+    overlay.remove()
+  } catch (error) {
+    console.warn('Gig guide photo could not be baked; using live layers.', error)
   }
 }
 
@@ -155,13 +202,17 @@ export default function GigGuide() {
     setIsGenerating(true)
     try {
       if (format === 'pdf') {
-        await withExportClone(cardRef.current, EXPORT_WIDTH, (clone) => downloadGigGuidePdf(clone, title))
+        await withExportClone(cardRef.current, EXPORT_WIDTH, async (clone) => {
+          await prepareGuideClone(clone, style)
+          return downloadGigGuidePdf(clone, title)
+        })
         setIsDone(true)
         notify('Gig guide PDF downloaded')
       } else {
-        await withExportClone(cardRef.current, EXPORT_WIDTH, (clone) =>
-          exportCardAsImage(clone, gigGuideFileName(title, 'png')),
-        )
+        await withExportClone(cardRef.current, EXPORT_WIDTH, async (clone) => {
+          await prepareGuideClone(clone, style)
+          return exportCardAsImage(clone, gigGuideFileName(title, 'png'))
+        })
         notify('Gig guide PNG downloaded')
       }
     } catch {

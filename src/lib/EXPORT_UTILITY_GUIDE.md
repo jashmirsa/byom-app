@@ -128,6 +128,8 @@
  *   - Shows flyer/header artwork, artist photo positioning
  *   - Displays all selected gigs with branding and watermark
  *   - Both PDF and PNG export available
+ *   - The artist photo, pan, zoom, opacity and gradient overlay are baked into one
+ *     PNG by composeCoverLayer (exportAssets.js) on the export clone, so PDF and PNG match the preview
  * 
  * Technical Implementation:
  * 
