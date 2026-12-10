@@ -9,6 +9,7 @@ import {
   HERO_PROMO_COPY_FIELDS,
   HERO_PROMO_KEY,
   HERO_FLOATING_CARD_KEY,
+  GUESTLIST_PASS_KEY,
   SPLASH_BUCKET,
   SPLASH_FILE_TYPES,
   SPLASH_MAX_BYTES,
@@ -20,6 +21,7 @@ import {
   normalizeHeroFloatingCard,
   normalizeHeroPromo,
   normalizeLogoScale,
+  normalizePassDefaults,
   writeCachedSplash,
 } from '../lib/appConfig'
 import { logError } from '../lib/sync'
@@ -59,13 +61,14 @@ export function AppConfigProvider({ children }) {
   const [features, setFeatures] = useState(() => normalizeFeatures(null))
   const [heroPromo, setHeroPromo] = useState(() => normalizeHeroPromo(null))
   const [showHeroFloatingCard, setShowHeroFloatingCard] = useState(() => normalizeHeroFloatingCard(null))
+  const [guestlistPassDefaults, setGuestlistPassDefaults] = useState(() => normalizePassDefaults(null))
   const [configReady, setConfigReady] = useState(false)
 
   const loadConfig = useCallback(async () => {
     const { data, error } = await supabase
       .from('app_settings')
       .select('key, value')
-      .in('key', [BRANDING_KEY, FEATURES_KEY, HERO_PROMO_KEY, HERO_FLOATING_CARD_KEY])
+      .in('key', [BRANDING_KEY, FEATURES_KEY, HERO_PROMO_KEY, HERO_FLOATING_CARD_KEY, GUESTLIST_PASS_KEY])
     if (error) {
       logError('load app config', error)
       return
@@ -75,6 +78,7 @@ export function AppConfigProvider({ children }) {
       if (row.key === FEATURES_KEY) setFeatures(normalizeFeatures(row.value))
       if (row.key === HERO_PROMO_KEY) setHeroPromo(normalizeHeroPromo(row.value))
       if (row.key === HERO_FLOATING_CARD_KEY) setShowHeroFloatingCard(normalizeHeroFloatingCard(row.value))
+      if (row.key === GUESTLIST_PASS_KEY) setGuestlistPassDefaults(normalizePassDefaults(row.value))
     }
     setConfigReady(true)
   }, [])
@@ -100,6 +104,7 @@ export function AppConfigProvider({ children }) {
         if (payload.new?.key === FEATURES_KEY) setFeatures(normalizeFeatures(payload.new.value))
         if (payload.new?.key === HERO_PROMO_KEY) setHeroPromo(normalizeHeroPromo(payload.new.value))
         if (payload.new?.key === HERO_FLOATING_CARD_KEY) setShowHeroFloatingCard(normalizeHeroFloatingCard(payload.new.value))
+        if (payload.new?.key === GUESTLIST_PASS_KEY) setGuestlistPassDefaults(normalizePassDefaults(payload.new.value))
       })
       .subscribe((status, error) => {
         if (status === 'CHANNEL_ERROR') logError('app config realtime', error)
@@ -239,6 +244,22 @@ export function AppConfigProvider({ children }) {
     [persist, showHeroFloatingCard, notify],
   )
 
+  const saveGuestlistPassDefaults = useCallback(
+    async (input) => {
+      const previous = guestlistPassDefaults
+      const next = normalizePassDefaults(input)
+      setGuestlistPassDefaults(next)
+      const ok = await persist(GUESTLIST_PASS_KEY, next)
+      if (!ok) {
+        setGuestlistPassDefaults(previous)
+        return false
+      }
+      notify('Guestlist pass defaults saved')
+      return true
+    },
+    [guestlistPassDefaults, notify, persist],
+  )
+
   // Uploads the intro file to the splash-media bucket, then points app_branding at it.
   const saveSplashMedia = useCallback(
     async (file) => {
@@ -354,6 +375,8 @@ export function AppConfigProvider({ children }) {
       saveSplashSettings,
       heroPromo,
       saveHeroPromo,
+      guestlistPassDefaults,
+      saveGuestlistPassDefaults,
     }),
     [
       branding,
@@ -375,6 +398,8 @@ export function AppConfigProvider({ children }) {
       saveSplashSettings,
       heroPromo,
       saveHeroPromo,
+      guestlistPassDefaults,
+      saveGuestlistPassDefaults,
     ],
   )
 

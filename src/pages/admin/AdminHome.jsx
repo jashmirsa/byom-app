@@ -6,7 +6,9 @@ import AdminDeployBar from '../../components/AdminDeployBar'
 import PageHeader from '../../components/PageHeader'
 import { useAppConfig } from '../../context/AppConfigContext'
 import { SECTIONS } from '../../data/navigation'
-import { ACCENT_PRESETS, FEATURE_TOGGLES, isFeatureKeyEnabled } from '../../lib/appConfig'
+import { ACCENT_PRESETS, FEATURE_TOGGLES, PASS_FOOTER_NOTE_MAX, PASS_HEADER_LABEL_MAX, isFeatureKeyEnabled } from '../../lib/appConfig'
+import { PASS_THEMES } from '../../lib/passThemes'
+import { BUTTON_PRIMARY, FIELD_INPUT } from '../../lib/classes'
 
 const TILE_BASE =
   'group relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl transition duration-500 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-white/[0.07]'
@@ -28,8 +30,79 @@ function StatCard({ icon: Icon, label, value, delay, mounted }) {
   )
 }
 
+function GuestlistPassDefaultsCard({ defaults, onSave }) {
+  const [draft, setDraft] = useState(defaults)
+  const [saving, setSaving] = useState(false)
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setSaving(true)
+    await onSave(draft)
+    setSaving(false)
+  }
+
+  return (
+    <form onSubmit={submit} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl lg:col-span-2">
+      <p className="text-[10px] tracking-wide text-zinc-500 uppercase">Guestlist pass defaults</p>
+      <p className="mt-1 text-xs text-zinc-500">Applies to every user&apos;s guest passes unless they choose their own finish in Add Guestlist.</p>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <fieldset>
+          <legend className="text-xs text-zinc-400">Default finish</legend>
+          <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Default pass finish">
+            {PASS_THEMES.map((theme) => {
+              const selected = draft.theme === theme.id
+              return (
+                <label
+                  key={theme.id}
+                  className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition focus-within:ring-2 focus-within:ring-accent/60 ${selected ? 'border-accent text-white' : 'border-white/15 text-zinc-400 hover:border-white/40'}`}
+                >
+                  <input
+                    type="radio"
+                    name="pass-default-theme"
+                    value={theme.id}
+                    checked={selected}
+                    onChange={() => setDraft((current) => ({ ...current, theme: theme.id }))}
+                    className="sr-only"
+                  />
+                  <span className="h-3 w-3 rounded-full" style={{ background: theme.swatch }} aria-hidden="true" />
+                  {theme.label}
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
+        <label className="block">
+          <span className="text-xs text-zinc-400">Header label</span>
+          <input
+            value={draft.headerLabel}
+            maxLength={PASS_HEADER_LABEL_MAX}
+            onChange={(event) => setDraft((current) => ({ ...current, headerLabel: event.target.value }))}
+            placeholder="e.g. VIP ACCESS"
+            className={`${FIELD_INPUT} mt-1.5`}
+          />
+        </label>
+        <label className="block md:col-span-2">
+          <span className="text-xs text-zinc-400">Footer / security note</span>
+          <input
+            value={draft.footerNote}
+            maxLength={PASS_FOOTER_NOTE_MAX}
+            onChange={(event) => setDraft((current) => ({ ...current, footerNote: event.target.value }))}
+            placeholder="Leave blank to hide the footer"
+            className={`${FIELD_INPUT} mt-1.5`}
+          />
+        </label>
+      </div>
+      <div className="mt-4 flex justify-end">
+        <button type="submit" disabled={saving} className={BUTTON_PRIMARY}>
+          {saving ? 'Saving…' : 'Save pass defaults'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
 export default function AdminHome() {
-  const { features, logoSrc, accentColor, saveAccent, setFeatureEnabled, hideTopGlassBar, saveHideTopGlassBar, showHeroFloatingCard, saveShowHeroFloatingCard } = useAppConfig()
+  const { features, logoSrc, accentColor, saveAccent, setFeatureEnabled, hideTopGlassBar, saveHideTopGlassBar, showHeroFloatingCard, saveShowHeroFloatingCard, guestlistPassDefaults, saveGuestlistPassDefaults } = useAppConfig()
   const [mounted, setMounted] = useState(false)
   const [modulesOpen, setModulesOpen] = useState(false)
 
@@ -126,6 +199,12 @@ export default function AdminHome() {
             </button>
           </div>
         </div>
+
+        <GuestlistPassDefaultsCard
+          key={JSON.stringify(guestlistPassDefaults)}
+          defaults={guestlistPassDefaults}
+          onSave={saveGuestlistPassDefaults}
+        />
 
         <div className="rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl">
           <button

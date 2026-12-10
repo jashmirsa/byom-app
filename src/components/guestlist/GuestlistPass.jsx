@@ -1,18 +1,28 @@
-import { createRef } from 'react'
+import { createRef, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import QRCode from 'qrcode'
 import { formatGigDate } from '../../lib/bookings'
 import { renderElementToCanvas } from '../../lib/exportCardPng'
 import { saveBlob } from '../../lib/fileDelivery'
-
-const TIER_TONES = {
-  VIP: 'border-[var(--byom-accent)]/50 bg-[var(--byom-accent)]/15 text-[var(--byom-accent)]',
-  Backstage: 'border-amber-200/40 bg-amber-200/10 text-amber-100',
-  Guestlist: 'border-white/20 bg-white/10 text-zinc-200',
-}
+import { getPassTheme } from '../../lib/passThemes'
 
 const PASS_EXPORT_SCALE = 3
+// The capture root is solid dark, so the die-cut notches can be drawn as discs in the same colour.
+const CANVAS_BG = '#07080a'
+const GRID_SIZE = 24
+// Ticket is landscape: a 70% main body and a 30% detachable stub, split by a vertical perforation.
+const PASS_WIDTH = 640
+const PASS_MIN_HEIGHT = 270
+const BODY_WIDTH = Math.round(PASS_WIDTH * 0.7)
+const STUB_WIDTH = PASS_WIDTH - BODY_WIDTH
+const NOTCH_SIZE = 24
+
+// Cyber-grid texture as an SVG image. Images survive html2canvas reliably; repeating gradients do not.
+function gridOverlaySrc(stroke) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${PASS_WIDTH}" height="${PASS_MIN_HEIGHT}"><defs><pattern id="g" width="${GRID_SIZE}" height="${GRID_SIZE}" patternUnits="userSpaceOnUse"><path d="M${GRID_SIZE} 0H0V${GRID_SIZE}" fill="none" stroke="${stroke}" stroke-width="1"/></pattern></defs><rect width="${PASS_WIDTH}" height="${PASS_MIN_HEIGHT}" fill="url(#g)"/></svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
 
 function initialsOf(name) {
   return (name || 'BYOM')
@@ -24,73 +34,125 @@ function initialsOf(name) {
 }
 
 // Pass props: event { title, venue, date, timeRange }, artist { name, logoSrc }, venueLogoSrc,
-// guest { name, plusOnes, tier, code }, qrSrc. Logos must be CORS-safe or inlined before export (see captureGuestPass).
-export default function GuestlistPass({ event, artist, venueLogoSrc, guest, qrSrc, innerRef }) {
+// guest { name, plusOnes, tier, code, serial }, qrSrc, style { theme, headerLabel, footerNote }.
+// Logos must be CORS-safe or inlined before export (see captureGuestPass).
+export default function GuestlistPass({ event, artist, venueLogoSrc, guest, qrSrc, style = {}, innerRef }) {
+  const theme = getPassTheme(style.theme)
+  const headerLabel = (style.headerLabel ?? '').trim()
+  const footerNote = (style.footerNote ?? '').trim()
   const dateLabel = event.date ? formatGigDate(event.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''
-  const tierTone = TIER_TONES[guest.tier] ?? TIER_TONES.Guestlist
+  const serialLine = `NO. ${guest.serial || '001'}${headerLabel ? ` // ${headerLabel.toUpperCase().replace(/\s+/g, '-')}` : ''}`
 
   return (
-    <div
-      ref={innerRef}
-      className="relative w-[360px] overflow-hidden rounded-3xl border border-white/15 bg-gradient-to-b from-zinc-900 to-zinc-950 text-white shadow-2xl"
-    >
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-[var(--byom-accent)]" />
+    <div ref={innerRef} style={{ width: PASS_WIDTH, background: CANVAS_BG }}>
+      <div
+        className="relative flex overflow-hidden rounded-[28px]"
+        style={{ width: PASS_WIDTH, minHeight: PASS_MIN_HEIGHT, background: theme.body, border: `1.5px solid ${theme.rule}` }}
+      >
+        {theme.sheen && <div aria-hidden="true" className="absolute inset-0" style={{ background: theme.sheen }} />}
+        {theme.prism && <div aria-hidden="true" className="absolute inset-0" style={{ background: theme.prism }} />}
+        <img aria-hidden="true" alt="" src={gridOverlaySrc(theme.scanline)} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
 
-      <header className="flex items-center justify-between gap-3 px-5 pt-6">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {artist.logoSrc ? (
-            <img src={artist.logoSrc} crossOrigin="anonymous" alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
-          ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--byom-accent)] font-display text-sm font-bold text-black">
-              {initialsOf(artist.name)}
+        <div aria-hidden="true" className="absolute inset-y-0 left-0 flex w-7 items-center justify-center">
+          <span
+            className="font-mono text-[9px] tracking-[0.35em] whitespace-nowrap uppercase"
+            style={{ color: theme.muted, writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+          >
+            BYOM VERIFIED PASS • ADMIT 1 + GUESTS
+          </span>
+        </div>
+
+        <div className="relative flex flex-col gap-3 py-5 pr-6 pl-11" style={{ width: BODY_WIDTH, color: theme.ink }}>
+          <header className="flex items-center justify-between gap-3">
+            {artist.logoSrc ? (
+              <img src={artist.logoSrc} crossOrigin="anonymous" alt="" className="object-contain w-auto max-h-10 max-w-[120px]" />
+            ) : (
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-display text-sm font-bold" style={theme.badge}>
+                {initialsOf(artist.name)}
+              </div>
+            )}
+            <div className="flex min-w-0 items-center gap-3">
+              {venueLogoSrc && (
+                <img src={venueLogoSrc} crossOrigin="anonymous" alt="Venue logo" className="object-contain w-auto max-h-10 max-w-[120px] shrink-0" />
+              )}
+              <span className="shrink-0 rounded-full px-3 py-1 font-display text-[10px] font-bold tracking-[0.2em] uppercase" style={theme.badge}>
+                {guest.tier || 'Guestlist'}
+              </span>
+            </div>
+          </header>
+
+          <div>
+            <p className="font-mono text-[10px] tracking-[0.25em] uppercase" style={{ color: theme.muted }}>{serialLine}</p>
+            <h3 className="mt-1 font-display text-2xl leading-tight font-bold break-words uppercase">{event.title || 'Event'}</h3>
+            {event.venue && <p className="mt-1 text-sm break-words" style={{ color: theme.muted }}>{event.venue}</p>}
+          </div>
+
+          <dl className="grid grid-cols-3 gap-3">
+            <div>
+              <dt className="text-[10px] tracking-widest uppercase" style={{ color: theme.muted }}>Date</dt>
+              <dd className="mt-0.5 text-sm">{dateLabel || 'TBC'}</dd>
+            </div>
+            <div>
+              <dt className="text-[10px] tracking-widest uppercase" style={{ color: theme.muted }}>Set time</dt>
+              <dd className="mt-0.5 font-display text-sm font-semibold whitespace-nowrap tabular-nums">{event.timeRange || 'TBC'}</dd>
+            </div>
+            <div>
+              <dt className="text-[10px] tracking-widest uppercase" style={{ color: theme.muted }}>+1s</dt>
+              <dd className="mt-0.5 text-sm tabular-nums">+{guest.plusOnes ?? 0}</dd>
+            </div>
+          </dl>
+
+          <div className="mt-auto border-t pt-3" style={{ borderColor: theme.rule }}>
+            <p className="text-[10px] tracking-widest uppercase" style={{ color: theme.muted }}>Admit / Guest name</p>
+            <p className="font-display text-xl leading-tight font-semibold break-words uppercase">{guest.name || 'Guest'}</p>
+          </div>
+        </div>
+
+        <div
+          className="relative flex shrink-0 flex-col items-center justify-between gap-3 px-5 py-5"
+          style={{ width: STUB_WIDTH, background: theme.stub, color: theme.stubInk }}
+        >
+          {qrSrc && (
+            <div className="flex h-36 w-36 items-center justify-center rounded-xl bg-white p-2" style={{ border: `2px solid ${theme.qrFrame}` }}>
+              <img src={qrSrc} alt={`Pass code ${guest.code}`} className="h-full w-full" />
             </div>
           )}
-          <div className="min-w-0">
-            <p className="text-[10px] tracking-[0.25em] text-zinc-400 uppercase">Guest pass</p>
-            <p className="truncate font-display text-sm font-semibold">{artist.name || 'Your name'}</p>
-          </div>
+          <p className="font-mono text-xs tracking-[0.3em]">{guest.code}</p>
+          {footerNote && (
+            <p className="text-center text-[9px] leading-snug" style={{ color: theme.stubMuted }}>{footerNote}</p>
+          )}
         </div>
-        {venueLogoSrc && (
-          <img src={venueLogoSrc} crossOrigin="anonymous" alt="Venue logo" className="h-10 max-w-[104px] shrink-0 object-contain" />
-        )}
-      </header>
 
-      <div className="px-5 pt-5 pb-4">
-        <h3 className="font-display text-2xl leading-tight font-bold break-words uppercase">{event.title || 'Event'}</h3>
-        {event.venue && <p className="mt-1 text-sm text-zinc-300">{event.venue}</p>}
-        <dl className="mt-4 grid grid-cols-2 gap-3">
-          <div>
-            <dt className="text-[10px] tracking-widest text-zinc-500 uppercase">Date</dt>
-            <dd className="mt-0.5 text-sm text-white">{dateLabel || 'TBC'}</dd>
-          </div>
-          <div>
-            <dt className="text-[10px] tracking-widest text-zinc-500 uppercase">Set time</dt>
-            <dd className="mt-0.5 font-display text-sm font-semibold tabular-nums">{event.timeRange || 'TBC'}</dd>
-          </div>
-        </dl>
+        <div aria-hidden="true" className="absolute top-0 bottom-0 border-l-2 border-dashed" style={{ left: BODY_WIDTH, borderColor: theme.perforation }} />
+        <span aria-hidden="true" className="absolute rounded-full" style={{ width: NOTCH_SIZE, height: NOTCH_SIZE, top: -NOTCH_SIZE / 2, left: BODY_WIDTH - NOTCH_SIZE / 2, background: CANVAS_BG }} />
+        <span aria-hidden="true" className="absolute rounded-full" style={{ width: NOTCH_SIZE, height: NOTCH_SIZE, bottom: -NOTCH_SIZE / 2, left: BODY_WIDTH - NOTCH_SIZE / 2, background: CANVAS_BG }} />
       </div>
+    </div>
+  )
+}
 
-      <div className="relative" aria-hidden="true">
-        <div className="mx-5 border-t-2 border-dashed border-white/20" />
-        <span className="absolute -top-3 -left-3 h-6 w-6 rounded-full bg-zinc-950" />
-        <span className="absolute -top-3 -right-3 h-6 w-6 rounded-full bg-zinc-950" />
-      </div>
+// Scales the fixed 640px pass down to fit narrow containers. Only the preview is scaled; export measures the unscaled node.
+export function FitPassPreview({ children }) {
+  const wrapRef = useRef(null)
+  const innerRef = useRef(null)
+  const [fit, setFit] = useState({ scale: 1, height: PASS_MIN_HEIGHT })
 
-      <div className="flex items-end justify-between gap-4 px-5 pt-4 pb-6">
-        <div className="min-w-0 space-y-2.5">
-          <div>
-            <p className="text-[10px] tracking-widest text-zinc-500 uppercase">Guest</p>
-            <p className="truncate font-display text-lg font-semibold">{guest.name || 'Guest'}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${tierTone}`}>{guest.tier}</span>
-            {guest.plusOnes > 0 && (
-              <span className="rounded-full border border-white/20 bg-white/5 px-2.5 py-0.5 text-[11px] text-zinc-200">+{guest.plusOnes}</span>
-            )}
-          </div>
-          <p className="font-mono text-xs tracking-[0.3em] text-zinc-300">{guest.code}</p>
-        </div>
-        {qrSrc && <img src={qrSrc} alt={`Pass code ${guest.code}`} className="h-24 w-24 shrink-0 rounded-lg bg-white p-1.5" />}
+  useLayoutEffect(() => {
+    const measure = () => {
+      if (!wrapRef.current || !innerRef.current) return
+      setFit({ scale: Math.min(1, wrapRef.current.clientWidth / PASS_WIDTH), height: innerRef.current.offsetHeight })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(wrapRef.current)
+    observer.observe(innerRef.current)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div ref={wrapRef} className="w-full overflow-hidden" style={{ height: fit.height * fit.scale }}>
+      <div style={{ width: PASS_WIDTH, transform: `scale(${fit.scale})`, transformOrigin: 'top left' }}>
+        <div ref={innerRef}>{children}</div>
       </div>
     </div>
   )

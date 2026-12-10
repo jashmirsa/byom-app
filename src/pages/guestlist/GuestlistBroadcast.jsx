@@ -1,19 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Save, Send } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
-import GuestlistPass, { buildPassQr, captureGuestPass } from '../../components/guestlist/GuestlistPass'
+import GuestlistPass, { FitPassPreview, buildPassQr, captureGuestPass } from '../../components/guestlist/GuestlistPass'
 import { useAuth } from '../../context/AuthContext'
 import { useAccount } from '../../context/AccountContext'
 import { useBooking } from '../../context/BookingContext'
+import { useAppConfig } from '../../context/AppConfigContext'
 import {
   buildMergeValues,
   DEFAULT_TEMPLATE,
   fetchGuestlistEntries,
   fetchGuestlistTemplate,
+  guestSerial,
   markGuestlistEntriesSent,
   MERGE_TAGS,
   renderMergeTags,
+  resolvePassStyle,
   saveGuestlistTemplate,
+  selectableGigs,
   toEventInfo,
 } from '../../lib/guestlist'
 import {
@@ -35,6 +39,7 @@ export default function GuestlistBroadcast() {
   const { currentUser } = useAuth()
   const { brandKit } = useAccount()
   const { gigs } = useBooking()
+  const { guestlistPassDefaults } = useAppConfig()
   const userId = currentUser?.id
 
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE)
@@ -70,13 +75,19 @@ export default function GuestlistBroadcast() {
     }
   }, [userId])
 
-  const sortedGigs = useMemo(
-    () => [...gigs].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)),
-    [gigs],
-  )
+  // Only today and upcoming gigs are offered. The nearest one is selected unless the user picks another.
+  const sortedGigs = useMemo(() => selectableGigs(gigs), [gigs])
   const gig = sortedGigs.find((item) => item.id === selectedGigId) ?? sortedGigs[0] ?? null
   const event = gig ? toEventInfo(gig) : null
   const roster = useMemo(() => entries.filter((entry) => entry.gigId === gig?.id), [entries, gig?.id])
+  const passStyle = resolvePassStyle(template.passOverride, guestlistPassDefaults)
+  const passGuest = (entry) => ({
+    name: entry.guestName,
+    plusOnes: entry.plusOnes,
+    tier: entry.passTier,
+    code: entry.passCode,
+    serial: guestSerial(roster, entry),
+  })
   // Selection and preview are derived per gig, so switching gigs needs no reset effect.
   const defaultIds = roster.filter((entry) => entry.status !== 'Sent' && entry.guestEmail).map((entry) => entry.id)
   const selectedIds = selection.gigId === gig?.id ? selection.ids : defaultIds
@@ -138,8 +149,9 @@ export default function GuestlistBroadcast() {
           event,
           artist,
           venueLogoSrc: entry.venueLogoUrl,
-          guest: { name: entry.guestName, plusOnes: entry.plusOnes, tier: entry.passTier, code: entry.passCode },
+          guest: passGuest(entry),
           qrSrc: await buildPassQr(entry.passCode),
+          style: passStyle,
         }
         const canvas = await captureGuestPass(props)
         const values = buildMergeValues(entry, event)
@@ -254,7 +266,7 @@ export default function GuestlistBroadcast() {
               onChange={(change) => setSelectedGigId(change.target.value)}
               disabled={!sortedGigs.length}
             >
-              {!sortedGigs.length && <option value="">No gigs saved yet</option>}
+              {!sortedGigs.length && <option value="">No upcoming gigs</option>}
               {sortedGigs.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.date} · {item.eventName || 'Untitled gig'}
@@ -343,8 +355,9 @@ export default function GuestlistBroadcast() {
                   event,
                   artist,
                   venueLogoSrc: preview.venueLogoUrl,
-                  guest: { name: preview.guestName, plusOnes: preview.plusOnes, tier: preview.passTier, code: preview.passCode },
+                  guest: passGuest(preview),
                   qrSrc: previewQr,
+                  style: passStyle,
                 }}
               />
             </div>
@@ -366,7 +379,9 @@ function EmailPreview({ template, values, artistName, passProps }) {
         <p className="font-display text-xl font-semibold text-white">{renderMergeTags(template.headingText, values)}</p>
         <p className="whitespace-pre-line text-sm leading-relaxed text-zinc-300">{renderMergeTags(template.bodyMessage, values)}</p>
         <div className="flex justify-center py-2">
-          <GuestlistPass {...passProps} />
+          <FitPassPreview>
+            <GuestlistPass {...passProps} />
+          </FitPassPreview>
         </div>
         {template.footerNote && (
           <p className="whitespace-pre-line border-t border-white/10 pt-4 text-xs leading-relaxed text-zinc-400">

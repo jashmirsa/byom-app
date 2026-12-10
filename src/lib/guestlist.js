@@ -2,7 +2,9 @@ import { supabase } from './supabase'
 import { newId, uploadIfDataUrl } from './sync'
 import { readImageFile } from './brandAssets'
 import { errorMessage } from './persistRows'
-import { formatGigDate, formatGigTimeRange } from './bookings'
+import { COMPLETED_STATUS, formatGigDate, formatGigTimeRange, isPastGig } from './bookings'
+import { startOfToday } from './format'
+import { normalizePassDefaults, PASS_FOOTER_NOTE_MAX, PASS_HEADER_LABEL_MAX, PASS_THEME_OPTIONS } from './appConfig'
 
 export const PASS_TIERS = ['Guestlist', 'VIP', 'Backstage']
 export const GUEST_STATUSES = ['Pending', 'Sent', 'Checked In']
@@ -35,6 +37,30 @@ export function renderMergeTags(text, values) {
     const value = values[key.toLowerCase()]
     return value === undefined || value === null ? match : String(value)
   })
+}
+
+// Only today and future gigs can take guests. Sorted nearest first; a missing time sorts before a set time on the same day.
+export function selectableGigs(gigs, today = startOfToday()) {
+  return (gigs ?? [])
+    .filter((gig) => gig.date && gig.status !== COMPLETED_STATUS && !isPastGig(gig, today))
+    .sort((a, b) => `${a.date} ${a.time ?? ''}`.localeCompare(`${b.date} ${b.time ?? ''}`))
+}
+
+// A null override means "use the admin default". An empty footer or header means "hide that element".
+export function resolvePassStyle(override, defaults) {
+  const base = normalizePassDefaults(defaults)
+  const theme = PASS_THEME_OPTIONS.some((option) => option.id === override?.theme) ? override.theme : base.theme
+  return {
+    theme,
+    headerLabel: typeof override?.headerLabel === 'string' ? override.headerLabel : base.headerLabel,
+    footerNote: typeof override?.footerNote === 'string' ? override.footerNote : base.footerNote,
+  }
+}
+
+// Ticket serial is the guest's position on the gig's roster, e.g. 001.
+export function guestSerial(roster, entry) {
+  const index = roster.findIndex((item) => item.id === entry.id)
+  return String(index + 1).padStart(3, '0')
 }
 
 export function toEventInfo(gig) {
@@ -73,13 +99,21 @@ function fromEntryRow(row) {
   }
 }
 
+const EMPTY_PASS_OVERRIDE = { theme: null, headerLabel: null, footerNote: null }
+
+// Pass overrides are null until the user saves them, so the admin default applies.
 function fromTemplateRow(row) {
-  if (!row) return { ...DEFAULT_TEMPLATE }
+  if (!row) return { ...DEFAULT_TEMPLATE, passOverride: { ...EMPTY_PASS_OVERRIDE } }
   return {
     subjectLine: row.subject_line ?? '',
     headingText: row.heading_text ?? '',
     bodyMessage: row.body_message ?? '',
     footerNote: row.footer_note ?? '',
+    passOverride: {
+      theme: row.pass_theme ?? null,
+      headerLabel: row.pass_header_label ?? null,
+      footerNote: row.pass_footer_note ?? null,
+    },
   }
 }
 
@@ -153,6 +187,21 @@ export async function saveGuestlistTemplate(userId, template) {
       heading_text: template.headingText,
       body_message: template.bodyMessage,
       footer_note: template.footerNote,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id' },
+  )
+  if (error) throw new Error(errorMessage(error))
+}
+
+// Saves only the user's pass overrides so the email template columns are left untouched.
+export async function saveGuestlistPassOverride(userId, override) {
+  const { error } = await supabase.from('guestlist_templates').upsert(
+    {
+      user_id: userId,
+      pass_theme: override.theme ?? null,
+      pass_header_label: typeof override.headerLabel === 'string' ? override.headerLabel.trim().slice(0, PASS_HEADER_LABEL_MAX) : null,
+      pass_footer_note: typeof override.footerNote === 'string' ? override.footerNote.trim().slice(0, PASS_FOOTER_NOTE_MAX) : null,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'user_id' },

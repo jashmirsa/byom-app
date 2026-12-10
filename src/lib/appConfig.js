@@ -13,7 +13,19 @@ export const FEATURES_KEY = 'app_features'
 export const HERO_PROMO_KEY = 'hero_promo'
 export const HERO_FLOATING_CARD_KEY = 'show_hero_floating_card'
 export const HERO_PROMO_DISMISS_KEY = 'byom_hero_promo_dismissed'
+export const GUESTLIST_PASS_KEY = 'guestlist_pass_defaults'
 export const LAYOUT_KEY = 'sidebar_nav_order'
+
+export const PASS_THEME_OPTIONS = [
+  { id: 'gold', label: 'Gold' },
+  { id: 'silver', label: 'Silver' },
+  { id: 'holographic', label: 'Holographic' },
+]
+export const DEFAULT_PASS_THEME = 'gold'
+export const DEFAULT_PASS_HEADER_LABEL = 'VIP ACCESS'
+export const DEFAULT_PASS_FOOTER_NOTE = 'Present this pass at the door. Pass codes are single-entry.'
+export const PASS_HEADER_LABEL_MAX = 24
+export const PASS_FOOTER_NOTE_MAX = 120
 
 export const SPLASH_BUCKET = 'splash-media'
 export const SPLASH_MAX_BYTES = 25 * 1024 * 1024
@@ -152,6 +164,20 @@ export function normalizeFeatures(value) {
     }
   }
   return features
+}
+
+// Admin-wide Guestlist pass defaults. A blank header label or footer note is kept as-is so it can hide the element.
+export function normalizePassDefaults(value) {
+  const theme = PASS_THEME_OPTIONS.some((option) => option.id === value?.theme) ? value.theme : DEFAULT_PASS_THEME
+  return {
+    theme,
+    headerLabel: typeof value?.headerLabel === 'string'
+      ? value.headerLabel.trim().slice(0, PASS_HEADER_LABEL_MAX)
+      : DEFAULT_PASS_HEADER_LABEL,
+    footerNote: typeof value?.footerNote === 'string'
+      ? value.footerNote.trim().slice(0, PASS_FOOTER_NOTE_MAX)
+      : DEFAULT_PASS_FOOTER_NOTE,
+  }
 }
 
 // Defaults to shown: only an explicit false hides the landing hero's floating dashboard card.
