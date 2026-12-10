@@ -29,7 +29,7 @@ function StatCard({ icon: Icon, label, value, delay, mounted }) {
 }
 
 export default function AdminHome() {
-  const { features, logoSrc, accentColor, saveAccent, setFeatureEnabled } = useAppConfig()
+  const { features, logoSrc, accentColor, saveAccent, setFeatureEnabled, hideTopGlassBar, saveHideTopGlassBar } = useAppConfig()
   const [mounted, setMounted] = useState(false)
   const [modulesOpen, setModulesOpen] = useState(false)
 
@@ -87,6 +87,25 @@ export default function AdminHome() {
             })}
           </div>
           <p className="mt-3 text-xs text-zinc-500">Applies to every user. Fine-tune in App Studio.</p>
+        </div>
+
+        <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-zinc-200">Hide Top Frosted Glass Bar (All Pages)</p>
+              <p className="mt-1 text-xs text-zinc-500">Applies to every user. Sidebar navigation stays available.</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hideTopGlassBar}
+              aria-label="Hide Top Frosted Glass Bar (All Pages)"
+              onClick={() => saveHideTopGlassBar(!hideTopGlassBar)}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition ${hideTopGlassBar ? 'bg-accent' : 'bg-white/15'}`}
+            >
+              <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition-transform ${hideTopGlassBar ? 'translate-x-5' : ''}`} />
+            </button>
+          </div>
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl">

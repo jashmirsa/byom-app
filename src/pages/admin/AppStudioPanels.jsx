@@ -217,11 +217,13 @@ export function BrandingPanel() {
     hideTopGlassBar,
     saveHideTopGlassBar,
   } = useAppConfig()
+  const [hexDraft, setHexDraft] = useState(accentColor)
   const [hexError, setHexError] = useState('')
   const [scaleDraft, setScaleDraft] = useState(logoScale)
   const [nameDraft, setNameDraft] = useState(siteName)
   const [taglineDraft, setTaglineDraft] = useState(siteTagline)
 
+  useEffect(() => setHexDraft(accentColor), [accentColor])
   useEffect(() => setScaleDraft(logoScale), [logoScale])
   useEffect(() => setNameDraft(siteName), [siteName])
   useEffect(() => setTaglineDraft(siteTagline), [siteTagline])
