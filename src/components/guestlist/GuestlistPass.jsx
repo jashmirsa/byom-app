@@ -113,7 +113,7 @@ export default function GuestlistPass({ event, artist, venueLogoSrc, guest, qrSr
           style={{ width: STUB_WIDTH, background: theme.stub, color: theme.stubInk }}
         >
           {qrSrc && (
-            <div className="flex h-36 w-36 items-center justify-center rounded-xl bg-white p-2" style={{ border: `2px solid ${theme.qrFrame}` }}>
+            <div className="flex h-36 w-36 items-center justify-center rounded-xl p-2" style={{ background: '#ffffff', border: `2px solid ${theme.qrFrame}` }}>
               <img src={qrSrc} alt={`Pass code ${guest.code}`} className="h-full w-full" />
             </div>
           )}
@@ -194,11 +194,26 @@ export async function downloadPassPng(canvas, filename) {
   await saveBlob(blob, filename)
 }
 
-export async function downloadPassPdf(canvas, filename) {
+async function createPassPdf(canvas) {
   const { jsPDF } = await import('jspdf')
   const width = canvas.width / PASS_EXPORT_SCALE
   const height = canvas.height / PASS_EXPORT_SCALE
   const doc = new jsPDF({ unit: 'px', format: [width, height], orientation: height > width ? 'portrait' : 'landscape' })
   doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, width, height)
+  return doc
+}
+
+export async function downloadPassPdf(canvas, filename) {
+  const doc = await createPassPdf(canvas)
   await saveBlob(doc.output('blob'), filename)
+}
+
+// Captures one guest's pass once and returns raw base64 PNG and PDF for email attachments.
+export async function capturePassAssets(props) {
+  const canvas = await captureGuestPass(props)
+  const doc = await createPassPdf(canvas)
+  return {
+    pngBase64: canvas.toDataURL('image/png').split(',')[1],
+    pdfBase64: doc.output('datauristring').split(',')[1],
+  }
 }

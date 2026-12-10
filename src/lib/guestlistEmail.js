@@ -1,70 +1,77 @@
-import { renderMergeTags } from './guestlist'
+import { supabase, SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase'
+import { buildMergeValues, renderMergeTags } from './guestlist'
 
+// Optional override. When unset, emails go through the send-guestlist-email Supabase Edge Function.
 const ENDPOINT = import.meta.env.VITE_GUESTLIST_EMAIL_ENDPOINT
 
-// The pass is attached inline and referenced as cid:guest-pass, so it renders in mail clients that block data URLs.
-export const PASS_CONTENT_ID = 'guest-pass'
+export const GUESTLIST_SENDER = 'guestlist@byom.co.za'
 
-export const isGuestlistEmailConnected = () => Boolean(ENDPOINT)
+export const isGuestlistEmailConnected = () => Boolean(ENDPOINT || (SUPABASE_URL && SUPABASE_ANON_KEY))
 
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
+// Reads the Edge Function's JSON error body ({ ok: false, error }) from a failed response, if there is one.
+async function readErrorBody(response) {
+  if (typeof response?.text !== 'function') return null
+  try {
+    const body = JSON.parse(await response.text())
+    return typeof body?.error === 'string' && body.error ? body.error : null
+  } catch {
+    return null
+  }
 }
 
-function paragraphsToHtml(text) {
-  return String(text ?? '')
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean)
-    .map((block) => `<p style="margin:0 0 14px;line-height:1.6;color:#d4d4d8;">${escapeHtml(block).replace(/\n/g, '<br>')}</p>`)
-    .join('')
+// Supabase returns the function's JSON error in the response body, which the generic invoke error hides.
+async function readInvokeError(error) {
+  return (await readErrorBody(error.context)) || error.message || 'Email could not be sent.'
 }
 
-// Builds a dark, branded HTML email. Merge tags are filled per guest and every value is escaped.
-export function buildGuestEmailHtml({ template, values, artistName }) {
-  const heading = escapeHtml(renderMergeTags(template.headingText, values))
-  const body = paragraphsToHtml(renderMergeTags(template.bodyMessage, values))
-  const footer = paragraphsToHtml(renderMergeTags(template.footerNote, values))
-  return `<!doctype html>
-<html><body style="margin:0;padding:24px;background:#09090b;font-family:Arial,Helvetica,sans-serif;">
-<table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#18181b;border:1px solid rgba(255,255,255,0.1);border-radius:16px;">
-<tr><td style="padding:28px;">
-<p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#a1a1aa;">${escapeHtml(artistName)}</p>
-<h1 style="margin:0 0 16px;font-size:22px;color:#ffffff;">${heading}</h1>
-${body}
-<img src="cid:${PASS_CONTENT_ID}" alt="Your guestlist pass" width="100%" style="display:block;max-width:504px;margin:18px 0;border-radius:12px;">
-${footer}
-</td></tr>
-</table>
-</body></html>`
+// Resolves only after the email service confirms delivery. Callers mark guests Sent based on this result.
+export async function sendGuestlistEmail(payload) {
+  if (ENDPOINT) {
+    const response = await fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!response.ok) {
+      const message = (await readErrorBody(response)) || `Email service responded with ${response.status}`
+      console.error('[guestlist email] custom endpoint failed', response.status, message)
+      throw new Error(message)
+    }
+    return response.json().catch(() => ({ ok: true }))
+  }
+
+  const { data, error } = await supabase.functions.invoke('send-guestlist-email', { body: payload })
+  if (error) {
+    const message = await readInvokeError(error)
+    console.error('[guestlist email] send-guestlist-email failed', message, error)
+    throw new Error(message)
+  }
+  if (!data?.ok) {
+    const message = data?.error || 'Email service did not confirm delivery.'
+    console.error('[guestlist email] send-guestlist-email did not confirm delivery', message, data)
+    throw new Error(message)
+  }
+  return data
 }
 
-export function buildGuestEmailText({ template, values }) {
-  return [
-    renderMergeTags(template.headingText, values),
-    '',
-    renderMergeTags(template.bodyMessage, values),
-    '',
-    renderMergeTags(template.footerNote, values),
-  ].join('\n')
-}
-
-// Posts one guest email to the configured service, which attaches passPng (data URL) as cid:guest-pass.
-export async function sendGuestlistEmail({ to, subject, html, text, passPng, passCode }) {
-  if (!ENDPOINT) throw new Error('Guestlist email is not connected. Set VITE_GUESTLIST_EMAIL_ENDPOINT to enable sending.')
-  const response = await fetch(ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ to, subject, html, text, passPng, passCode, contentId: PASS_CONTENT_ID }),
+// Renders the template for one guest and sends it with the pass PNG (inline) and PDF (attached).
+// The function looks up the recipient from the guest entry, so no address is sent from the browser.
+export function sendGuestPassEmail({ entry, template, event, artistName, pass }) {
+  const values = buildMergeValues(entry, event)
+  return sendGuestlistEmail({
+    guestEntryId: entry.id,
+    guestName: entry.guestName,
+    subject: renderMergeTags(template.subjectLine, values),
+    heading: renderMergeTags(template.headingText, values),
+    body: renderMergeTags(template.bodyMessage, values),
+    footer: renderMergeTags(template.footerNote, values),
+    artistName,
+    eventName: event.title,
+    venue: event.venue,
+    date: values.date,
+    setTime: event.timeRange,
+    passCode: entry.passCode,
+    passPngBase64: pass.pngBase64,
+    passPdfBase64: pass.pdfBase64,
   })
-  if (!response.ok) throw new Error(`Email service responded with ${response.status}`)
-}
-
-// Opens a draft in the user's mail app. The draft cannot confirm delivery, so the caller does not mark the guest as sent.
-export function buildGuestMailto({ to, subject, body }) {
-  return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Download, Eye, FileText, ImagePlus, Mail, Palette, Save, Ticket, UserPlus, X } from 'lucide-react'
+import { Download, Eye, FileText, ImagePlus, Mail, Ticket, UserPlus, X } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import Modal from '../../components/Modal'
 import DeleteButton from '../../components/DeleteButton'
@@ -7,6 +7,7 @@ import GuestlistPass, {
   FitPassPreview,
   buildPassQr,
   captureGuestPass,
+  capturePassAssets,
   downloadPassPdf,
   downloadPassPng,
   passFileName,
@@ -16,26 +17,21 @@ import { useAccount } from '../../context/AccountContext'
 import { useBooking } from '../../context/BookingContext'
 import { useAppConfig } from '../../context/AppConfigContext'
 import { formatGigTimeRange } from '../../lib/bookings'
-import { PASS_FOOTER_NOTE_MAX, PASS_HEADER_LABEL_MAX } from '../../lib/appConfig'
-import {
-  buildMergeValues,
-  createGuestlistEntry,
+import { createGuestlistEntry,
   DEFAULT_TEMPLATE,
   deleteGuestlistEntry,
   fetchGuestlistEntries,
   fetchGuestlistTemplate,
   guestSerial,
+  markGuestlistEntriesSent,
   MAX_PLUS_ONES,
   PASS_TIERS,
-  renderMergeTags,
   resolvePassStyle,
-  saveGuestlistPassOverride,
   selectableGigs,
   toEventInfo,
   uploadVenueLogo,
 } from '../../lib/guestlist'
-import { buildGuestEmailText, buildGuestMailto } from '../../lib/guestlistEmail'
-import { PASS_THEMES } from '../../lib/passThemes'
+import { isGuestlistEmailConnected, sendGuestPassEmail } from '../../lib/guestlistEmail'
 import { BUTTON_GHOST, BUTTON_PRIMARY, FIELD_INPUT } from '../../lib/classes'
 
 const STATUS_TONES = {
@@ -45,8 +41,6 @@ const STATUS_TONES = {
 }
 
 const EMPTY_FORM = { guestName: '', guestEmail: '', guestPhone: '', plusOnes: 0, passTier: 'Guestlist' }
-const SAMPLE_CODE = 'PREVIEW0001'
-const SAMPLE_EVENT = { title: 'Your event', venue: 'Venue', date: '', timeRange: '23:00 – 00:30' }
 
 export default function AddGuestlist() {
   const { currentUser } = useAuth()
@@ -178,14 +172,32 @@ export default function AddGuestlist() {
     }
   }
 
-  // Opens the user's mail app with a draft. The pass image cannot be attached this way, so the pass code is included in the text.
-  function handleEmail(entry) {
+  // Sends the pass through the email service. The guest is marked Sent only after delivery is confirmed.
+  async function handleEmail(entry) {
+    setMessage(null)
     if (!entry.guestEmail) return setMessage({ tone: 'error', text: `${entry.guestName} has no email address.` })
-    const current = template ?? DEFAULT_TEMPLATE
-    const values = buildMergeValues(entry, toEventInfo(gig))
-    const body = `${buildGuestEmailText({ template: current, values })}\n\nPass code: ${entry.passCode}`
-    const subject = renderMergeTags(current.subjectLine, values)
-    window.location.href = buildGuestMailto({ to: entry.guestEmail, subject, body })
+    if (!isGuestlistEmailConnected()) {
+      return setMessage({ tone: 'error', text: 'Sign in and configure Supabase to send guestlist emails.' })
+    }
+    setBusyId(entry.id)
+    try {
+      const pass = await capturePassAssets(await buildPassProps(entry))
+      await sendGuestPassEmail({
+        entry,
+        template: template ?? DEFAULT_TEMPLATE,
+        event: toEventInfo(gig),
+        artistName: artist.name,
+        pass,
+      })
+      const sentAt = new Date().toISOString()
+      await markGuestlistEntriesSent([entry.id], sentAt)
+      setEntries((current) => current.map((item) => (item.id === entry.id ? { ...item, status: 'Sent', sentAt } : item)))
+      setMessage({ tone: 'success', text: `Pass sent to ${entry.guestEmail}.` })
+    } catch (error) {
+      setMessage({ tone: 'error', text: `Could not send to ${entry.guestName}: ${error.message}` })
+    } finally {
+      setBusyId('')
+    }
   }
 
   async function handleDelete(entry) {
@@ -344,7 +356,7 @@ export default function AddGuestlist() {
                     <IconAction label="Preview pass" onClick={() => handlePreview(entry)} icon={Eye} />
                     <IconAction label="PNG" onClick={() => handleDownload(entry, 'png')} icon={Download} disabled={busyId === entry.id} />
                     <IconAction label="PDF" onClick={() => handleDownload(entry, 'pdf')} icon={FileText} disabled={busyId === entry.id} />
-                    <IconAction label="Email" onClick={() => handleEmail(entry)} icon={Mail} />
+                    <IconAction label="Email" onClick={() => handleEmail(entry)} icon={Mail} disabled={busyId === entry.id} />
                     <DeleteButton label="Delete" onConfirm={() => handleDelete(entry)} />
                   </div>
                 </li>
@@ -353,17 +365,6 @@ export default function AddGuestlist() {
           )}
         </section>
       </div>
-
-      {template && (
-        <PassStyleCard
-          userId={userId}
-          artist={artist}
-          event={event}
-          defaults={guestlistPassDefaults}
-          override={template.passOverride}
-          onSaved={(override) => setTemplate((current) => ({ ...current, passOverride: override }))}
-        />
-      )}
 
       {preview && (
         <Modal title="Guest pass preview" onClose={() => setPreview(null)} widthClass="max-w-md">
@@ -375,144 +376,6 @@ export default function AddGuestlist() {
         </Modal>
       )}
     </div>
-  )
-}
-
-// Initial values are read once on mount. The parent renders this only after the template has loaded.
-function PassStyleCard({ userId, artist, event, defaults, override, onSaved }) {
-  const [draft, setDraft] = useState(() => resolvePassStyle(override, defaults))
-  const [previewQr, setPreviewQr] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState(null)
-
-  useEffect(() => {
-    let active = true
-    buildPassQr(SAMPLE_CODE)
-      .then((src) => active && setPreviewQr(src))
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [])
-
-  async function save(next) {
-    setSaving(true)
-    setMessage(null)
-    try {
-      await saveGuestlistPassOverride(userId, next)
-      onSaved(next)
-      setDraft(resolvePassStyle(next, defaults))
-      setMessage({ tone: 'success', text: next.theme ? 'Pass style saved.' : 'Using the admin default pass style.' })
-    } catch (error) {
-      setMessage({ tone: 'error', text: error.message })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <section className="grid gap-6 rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl sm:p-6 lg:grid-cols-[minmax(0,1fr)_25rem]">
-      <div className="min-w-0 space-y-5">
-        <div>
-          <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-            <Palette className="h-5 w-5 text-zinc-300" strokeWidth={1.75} aria-hidden="true" />
-            Pass style & details
-          </h2>
-          <p className="mt-1 text-sm text-zinc-400">Applies to every pass you preview, export or send from this page.</p>
-        </div>
-
-        <div>
-          <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">Finish</span>
-          <div role="radiogroup" aria-label="Pass finish" className="mt-2 flex flex-wrap gap-2">
-            {PASS_THEMES.map((theme) => {
-              const selected = draft.theme === theme.id
-              return (
-                <button
-                  key={theme.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => setDraft((current) => ({ ...current, theme: theme.id }))}
-                  className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
-                    selected ? 'border-white/60 bg-white text-zinc-950' : 'border-white/15 bg-white/5 text-zinc-300 hover:bg-white/10'
-                  }`}
-                >
-                  {theme.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <Field label="Header label">
-          <input
-            className={FIELD_INPUT}
-            maxLength={PASS_HEADER_LABEL_MAX}
-            value={draft.headerLabel}
-            onChange={(change) => setDraft((current) => ({ ...current, headerLabel: change.target.value }))}
-            placeholder="e.g. VIP ACCESS"
-          />
-        </Field>
-        <Field label="Footer / security note">
-          <textarea
-            rows={3}
-            maxLength={PASS_FOOTER_NOTE_MAX}
-            className={`${FIELD_INPUT} resize-y`}
-            value={draft.footerNote}
-            onChange={(change) => setDraft((current) => ({ ...current, footerNote: change.target.value }))}
-            placeholder="Leave blank to hide the note"
-          />
-        </Field>
-
-        {message && (
-          <p
-            role="status"
-            className={`rounded-xl border px-4 py-3 text-sm ${
-              message.tone === 'error'
-                ? 'border-rose-400/30 bg-rose-400/10 text-rose-200'
-                : 'border-emerald-300/30 bg-emerald-300/10 text-emerald-200'
-            }`}
-          >
-            {message.text}
-          </p>
-        )}
-
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => save({ theme: draft.theme, headerLabel: draft.headerLabel, footerNote: draft.footerNote })}
-            className={BUTTON_PRIMARY}
-          >
-            <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            {saving ? 'Saving…' : 'Save pass style'}
-          </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => save({ theme: null, headerLabel: null, footerNote: null })}
-            className={BUTTON_GHOST}
-          >
-            Use admin default
-          </button>
-        </div>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">Live preview</p>
-        <div className="max-w-full">
-          <FitPassPreview>
-            <GuestlistPass
-              event={event ?? SAMPLE_EVENT}
-              artist={artist}
-              guest={{ name: 'Sample Guest', plusOnes: 1, tier: 'VIP', code: SAMPLE_CODE, serial: '001' }}
-              qrSrc={previewQr}
-              style={draft}
-            />
-          </FitPassPreview>
-        </div>
-      </div>
-    </section>
   )
 }
 

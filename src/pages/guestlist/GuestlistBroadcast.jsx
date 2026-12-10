@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Save, Send } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
-import GuestlistPass, { FitPassPreview, buildPassQr, captureGuestPass } from '../../components/guestlist/GuestlistPass'
+import GuestlistPass, { FitPassPreview, buildPassQr, capturePassAssets } from '../../components/guestlist/GuestlistPass'
 import { useAuth } from '../../context/AuthContext'
 import { useAccount } from '../../context/AccountContext'
 import { useBooking } from '../../context/BookingContext'
@@ -21,10 +21,9 @@ import {
   toEventInfo,
 } from '../../lib/guestlist'
 import {
-  buildGuestEmailHtml,
-  buildGuestEmailText,
   isGuestlistEmailConnected,
-  sendGuestlistEmail,
+  GUESTLIST_SENDER,
+  sendGuestPassEmail,
 } from '../../lib/guestlistEmail'
 import { BUTTON_GHOST, BUTTON_PRIMARY, FIELD_INPUT } from '../../lib/classes'
 
@@ -109,6 +108,12 @@ export default function GuestlistBroadcast() {
     setTemplate((current) => ({ ...current, [key]: `${current[key] ?? ''}{{${tag}}}` }))
   }
 
+  // Restores the default copy in the form only. The user still saves the template to persist it.
+  function resetDefaultCopy() {
+    setTemplate((current) => ({ ...current, ...DEFAULT_TEMPLATE }))
+    setMessage({ tone: 'success', text: 'Default copy restored. Save the template to keep it.' })
+  }
+
   async function handleSaveTemplate(submit) {
     submit.preventDefault()
     setSaving(true)
@@ -131,10 +136,7 @@ export default function GuestlistBroadcast() {
   async function handleSend() {
     setMessage(null)
     if (!isGuestlistEmailConnected()) {
-      return setMessage({
-        tone: 'error',
-        text: 'Email sending is not connected. Set VITE_GUESTLIST_EMAIL_ENDPOINT to a service that accepts the guest email payload.',
-      })
+      return setMessage({ tone: 'error', text: 'Sign in and configure Supabase to send guestlist emails.' })
     }
     const targets = roster.filter((entry) => selectedIds.includes(entry.id) && entry.guestEmail)
     if (!targets.length) return setMessage({ tone: 'error', text: 'Select at least one guest with an email address.' })
@@ -142,48 +144,37 @@ export default function GuestlistBroadcast() {
     setSending(true)
     const sentIds = []
     let failed = 0
+    const failureReasons = []
     for (const [index, entry] of targets.entries()) {
       setProgress({ done: index, total: targets.length })
       try {
-        const props = {
+        const pass = await capturePassAssets({
           event,
           artist,
           venueLogoSrc: entry.venueLogoUrl,
           guest: passGuest(entry),
           qrSrc: await buildPassQr(entry.passCode),
           style: passStyle,
-        }
-        const canvas = await captureGuestPass(props)
-        const values = buildMergeValues(entry, event)
-        await sendGuestlistEmail({
-          to: entry.guestEmail,
-          subject: renderMergeTags(template.subjectLine, values),
-          html: buildGuestEmailHtml({ template, values, artistName: artist.name }),
-          text: buildGuestEmailText({ template, values }),
-          passPng: canvas.toDataURL('image/png'),
-          passCode: entry.passCode,
         })
+        await sendGuestPassEmail({ entry, template, event, artistName: artist.name, pass })
+        // Marked per guest only after the email service confirms delivery.
+        const sentAt = new Date().toISOString()
+        await markGuestlistEntriesSent([entry.id], sentAt)
         sentIds.push(entry.id)
-      } catch {
+        setEntries((current) => current.map((item) => (item.id === entry.id ? { ...item, status: 'Sent', sentAt } : item)))
+      } catch (error) {
+        console.error(`[guestlist broadcast] ${entry.guestName} failed`, error)
         failed += 1
+        failureReasons.push(error?.message || 'Unknown error')
       }
-    }
-
-    try {
-      const sentAt = new Date().toISOString()
-      await markGuestlistEntriesSent(sentIds, sentAt)
-      setEntries((current) =>
-        current.map((item) => (sentIds.includes(item.id) ? { ...item, status: 'Sent', sentAt } : item)),
-      )
-    } catch (error) {
-      setMessage({ tone: 'error', text: `Emails were sent, but status could not be saved: ${error.message}` })
     }
 
     setProgress(null)
     setSending(false)
     setSelection({ gigId: gig?.id, ids: selectedIds.filter((id) => !sentIds.includes(id)) })
     if (failed) {
-      setMessage({ tone: 'error', text: `Sent ${sentIds.length}. ${failed} failed and remain unsent.` })
+      const reasons = [...new Set(failureReasons)].join('; ')
+      setMessage({ tone: 'error', text: `Sent ${sentIds.length}. ${failed} failed: ${reasons}` })
     } else {
       setMessage({ tone: 'success', text: `Sent ${sentIds.length} ${sentIds.length === 1 ? 'pass' : 'passes'}.` })
     }
@@ -218,8 +209,19 @@ export default function GuestlistBroadcast() {
           className="h-fit space-y-5 rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl sm:p-6"
         >
           <div>
-            <h2 className="font-display text-lg font-semibold text-white">Email template</h2>
-            <p className="mt-1 text-sm text-zinc-400">Click a tag to insert it where you are typing.</p>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-white">Email template</h2>
+                <p className="mt-1 text-sm text-zinc-400">Click a tag to insert it where you are typing.</p>
+              </div>
+              <button
+                type="button"
+                onClick={resetDefaultCopy}
+                className="shrink-0 rounded-full px-2.5 py-1 text-xs text-zinc-400 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              >
+                Reset default
+              </button>
+            </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {MERGE_TAGS.map((tag) => (
                 <button
@@ -341,12 +343,14 @@ export default function GuestlistBroadcast() {
                     : `Send to ${selectedIds.length} ${selectedIds.length === 1 ? 'guest' : 'guests'}`}
                 </button>
               </div>
+              <p className="text-xs text-zinc-500">
+                Sender: <span className="font-mono text-zinc-400">{GUESTLIST_SENDER}</span>
+              </p>
             </>
           )}
 
           {preview && previewValues && (
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">Live preview</p>
               <EmailPreview
                 template={template}
                 values={previewValues}

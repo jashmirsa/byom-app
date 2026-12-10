@@ -25,6 +25,11 @@ export const DEFAULT_TEMPLATE = {
   footerNote: 'Arrive before the set starts and present this pass at the door.',
 }
 
+// Blank or whitespace-only copy falls back to the default, so an empty database string never reaches the email.
+function pickCopy(value, fallback) {
+  return typeof value === 'string' && value.trim() ? value : fallback
+}
+
 export function generatePassCode() {
   const bytes = new Uint8Array(PASS_CODE_LENGTH)
   globalThis.crypto.getRandomValues(bytes)
@@ -105,10 +110,10 @@ const EMPTY_PASS_OVERRIDE = { theme: null, headerLabel: null, footerNote: null }
 function fromTemplateRow(row) {
   if (!row) return { ...DEFAULT_TEMPLATE, passOverride: { ...EMPTY_PASS_OVERRIDE } }
   return {
-    subjectLine: row.subject_line ?? '',
-    headingText: row.heading_text ?? '',
-    bodyMessage: row.body_message ?? '',
-    footerNote: row.footer_note ?? '',
+    subjectLine: pickCopy(row.subject_line, DEFAULT_TEMPLATE.subjectLine),
+    headingText: pickCopy(row.heading_text, DEFAULT_TEMPLATE.headingText),
+    bodyMessage: pickCopy(row.body_message, DEFAULT_TEMPLATE.bodyMessage),
+    footerNote: pickCopy(row.footer_note, DEFAULT_TEMPLATE.footerNote),
     passOverride: {
       theme: row.pass_theme ?? null,
       headerLabel: row.pass_header_label ?? null,
@@ -183,10 +188,10 @@ export async function saveGuestlistTemplate(userId, template) {
   const { error } = await supabase.from('guestlist_templates').upsert(
     {
       user_id: userId,
-      subject_line: template.subjectLine,
-      heading_text: template.headingText,
-      body_message: template.bodyMessage,
-      footer_note: template.footerNote,
+      subject_line: pickCopy(template.subjectLine, DEFAULT_TEMPLATE.subjectLine),
+      heading_text: pickCopy(template.headingText, DEFAULT_TEMPLATE.headingText),
+      body_message: pickCopy(template.bodyMessage, DEFAULT_TEMPLATE.bodyMessage),
+      footer_note: pickCopy(template.footerNote, DEFAULT_TEMPLATE.footerNote),
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'user_id' },
@@ -194,11 +199,26 @@ export async function saveGuestlistTemplate(userId, template) {
   if (error) throw new Error(errorMessage(error))
 }
 
-// Saves only the user's pass overrides so the email template columns are left untouched.
+// Saves only the user's pass overrides. Email copy is written only when the row is new, so existing text is never overwritten.
 export async function saveGuestlistPassOverride(userId, override) {
+  const { data: existing, error: readError } = await supabase
+    .from('guestlist_templates')
+    .select('user_id')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (readError) throw new Error(errorMessage(readError))
+  const defaultCopy = existing
+    ? {}
+    : {
+        subject_line: DEFAULT_TEMPLATE.subjectLine,
+        heading_text: DEFAULT_TEMPLATE.headingText,
+        body_message: DEFAULT_TEMPLATE.bodyMessage,
+        footer_note: DEFAULT_TEMPLATE.footerNote,
+      }
   const { error } = await supabase.from('guestlist_templates').upsert(
     {
       user_id: userId,
+      ...defaultCopy,
       pass_theme: override.theme ?? null,
       pass_header_label: typeof override.headerLabel === 'string' ? override.headerLabel.trim().slice(0, PASS_HEADER_LABEL_MAX) : null,
       pass_footer_note: typeof override.footerNote === 'string' ? override.footerNote.trim().slice(0, PASS_FOOTER_NOTE_MAX) : null,
