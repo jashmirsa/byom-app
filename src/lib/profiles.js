@@ -28,7 +28,13 @@ export function profileToUser(row) {
       links: { ...DEFAULT_LINKS, ...(row.social_links ?? {}) },
     },
     themeSettings: { ...DEFAULT_THEME_SETTINGS, ...(row.theme_settings ?? {}) },
-    cardVisibility: { ...DEFAULT_CARD_VISIBILITY, ...(row.card_visibility ?? {}) },
+    cardVisibility: {
+      ...DEFAULT_CARD_VISIBILITY,
+      ...(row.card_visibility ?? {}),
+      // show_rate_card is the source of truth for the Rate Card button.
+      rateCardDownload: row.show_rate_card ?? DEFAULT_CARD_VISIBILITY.rateCardDownload,
+    },
+    showPressKitPdf: Boolean(row.show_press_kit_pdf),
     importantLinks: Array.isArray(row.important_links) ? row.important_links : null,
   }
 }
@@ -56,6 +62,8 @@ export function userToProfile(user) {
     logo_url: kit.logo ?? '',
     social_links: kit.links ?? {},
     card_visibility: user.cardVisibility ?? {},
+    show_rate_card: user.cardVisibility?.rateCardDownload !== false,
+    show_press_kit_pdf: Boolean(user.showPressKitPdf),
     theme_settings: user.themeSettings ?? {},
   }
 }

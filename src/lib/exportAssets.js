@@ -6,6 +6,20 @@ const MAX_CANVAS_AREA = 16_000_000
 
 const CSS_URL_PATTERN = /url\((['"]?)(.*?)\1\)/g
 
+// Reads an image through an <img crossOrigin="anonymous"> element and re-encodes it as a data URL.
+// Works where fetch() is blocked by missing CORS headers on the fetch path but the image itself can still load.
+async function imageToDataUrl(src) {
+  const img = new Image()
+  img.crossOrigin = 'anonymous'
+  img.src = src
+  await img.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = img.naturalWidth
+  canvas.height = img.naturalHeight
+  canvas.getContext('2d').drawImage(img, 0, 0)
+  return canvas.toDataURL('image/png')
+}
+
 async function toDataUrl(src) {
   if (src.startsWith('data:')) return src
   try {
@@ -18,10 +32,14 @@ async function toDataUrl(src) {
       reader.onerror = reject
       reader.readAsDataURL(blob)
     })
-  } catch (error) {
-    // Keep the original URL so the export still renders when the asset can't be fetched.
-    console.warn(`Could not inline image ${src}:`, error.message)
-    return src
+  } catch (fetchError) {
+    try {
+      return await imageToDataUrl(src)
+    } catch {
+      // Keep the original URL so the export still renders when the asset can't be read at all.
+      console.warn(`Could not inline image ${src}:`, fetchError.message)
+      return src
+    }
   }
 }
 

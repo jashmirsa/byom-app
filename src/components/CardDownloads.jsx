@@ -8,12 +8,11 @@ import { ACCOUNT_TYPES } from '../context/AccountContext'
 import { BUTTON_GHOST } from '../lib/classes'
 import { DEFAULT_CARD_VISIBILITY } from '../lib/brandKit'
 import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
-import { downloadPressKitPdf } from '../lib/pressKitPdf'
 import { downloadRateCardPdf } from '../lib/rateCardPdf'
 import { exportCardAsImage } from '../lib/exportCardAsImage'
 import { slugify } from '../lib/media'
 
-// Public download actions for a card: press kit PDF and the holographic rate card (PDF or PNG).
+// Public download actions for a card: the holographic rate card (PDF or PNG).
 // Visibility follows the owner's card toggles. The owner's media is passed in from useCardMedia.
 export default function CardDownloads({ owner, media }) {
   const { settings } = useAdmin()
@@ -21,7 +20,7 @@ export default function CardDownloads({ owner, media }) {
   const [rateOpen, setRateOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const cardRef = useRef(null)
-  const { pressMedia, pressKit, youtubeMixes, rateCard } = media ?? {}
+  const { rateCard } = media ?? {}
 
   if (!media) return null
 
@@ -40,7 +39,7 @@ export default function CardDownloads({ owner, media }) {
   }
   const fileBase = slugify(owner.brandKit.displayName) || 'artist'
 
-  if (!visibility.pressKitDownload && !visibility.rateCardDownload) return null
+  if (!visibility.rateCardDownload) return null
 
   const runAction = async (action, successMessage) => {
     setBusy(true)
@@ -54,20 +53,6 @@ export default function CardDownloads({ owner, media }) {
     }
   }
 
-  const downloadPressKit = () =>
-    runAction(
-      () =>
-        downloadPressKitPdf({
-          kit: pressKit,
-          role,
-          photos: pressKit.selectedImageIds.map((id) => pressMedia.find((photo) => photo.id === id)).filter(Boolean),
-          mixes: isDJ && pressKit.showFeaturedMixes ? youtubeMixes.filter((mix) => mix.featured) : [],
-          verified: holder.verified,
-          logo: owner.brandKit.logo,
-        }),
-      'Press kit PDF downloaded',
-    )
-
   const downloadRatePdf = () =>
     runAction(() => downloadRateCardPdf({ card: rateCard, role, holder }), 'Rate card PDF downloaded')
 
@@ -80,12 +65,6 @@ export default function CardDownloads({ owner, media }) {
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {visibility.pressKitDownload && pdfEnabled && (
-          <button type="button" onClick={downloadPressKit} disabled={busy} className={BUTTON_GHOST}>
-            <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            Press Kit PDF
-          </button>
-        )}
         {visibility.rateCardDownload && (
           <button type="button" onClick={() => setRateOpen(true)} className={BUTTON_GHOST}>
             <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

@@ -46,6 +46,8 @@ export default function AdminEditProfileModal({ user, onClose }) {
     links: { ...(kit.links ?? {}) },
     status: user.status ?? STATUSES.PENDING,
     isVerified: Boolean(user.isVerified),
+    showRateCard: user.cardVisibility?.rateCardDownload !== false,
+    showPressKitPdf: Boolean(user.showPressKitPdf),
   }))
 
   const patch = (changes) => setDraft((current) => ({ ...current, ...changes }))
@@ -99,12 +101,15 @@ export default function AdminEditProfileModal({ user, onClose }) {
       coverPhoto: draft.coverPhoto,
       links: draft.links,
     }
+    const nextCardVisibility = { ...user.cardVisibility, rateCardDownload: draft.showRateCard }
     const nextUser = {
       ...user,
       accountType: draft.accountType,
       status: draft.status,
       isVerified: draft.isVerified,
       brandKit: nextBrandKit,
+      cardVisibility: nextCardVisibility,
+      showPressKitPdf: draft.showPressKitPdf,
     }
 
     setSaving(true)
@@ -120,6 +125,8 @@ export default function AdminEditProfileModal({ user, onClose }) {
       status: nextUser.status,
       isVerified: nextUser.isVerified,
       brandKit: nextBrandKit,
+      cardVisibility: nextCardVisibility,
+      showPressKitPdf: nextUser.showPressKitPdf,
     }))
     notify(`${displayName}'s profile saved`, 'success')
     onClose()
@@ -210,6 +217,22 @@ export default function AdminEditProfileModal({ user, onClose }) {
           </div>
         </div>
 
+        <div>
+          <p className="mb-2 text-xs tracking-wide text-zinc-400 uppercase">Card buttons</p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <ToggleField
+              label="Show Rate Card button"
+              checked={draft.showRateCard}
+              onChange={(value) => patch({ showRateCard: value })}
+            />
+            <ToggleField
+              label="Show Press Kit PDF button"
+              checked={draft.showPressKitPdf}
+              onChange={(value) => patch({ showPressKitPdf: value })}
+            />
+          </div>
+        </div>
+
         <label className="flex items-center gap-3 text-sm text-zinc-200">
           <input type="checkbox" checked={draft.isVerified} onChange={(event) => patch({ isVerified: event.target.checked })} className="h-4 w-4 accent-[var(--byom-accent)]" />
           Verified badge
@@ -225,6 +248,23 @@ export default function AdminEditProfileModal({ user, onClose }) {
         </div>
       </div>
     </Modal>
+  )
+}
+
+function ToggleField({ label, checked, onChange }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left text-sm text-zinc-200 transition hover:bg-white/[0.06]"
+    >
+      <span>{label}</span>
+      <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${checked ? 'bg-white' : 'bg-white/15'}`} aria-hidden="true">
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-zinc-950 transition ${checked ? 'left-[18px]' : 'left-0.5'}`} />
+      </span>
+    </button>
   )
 }
 

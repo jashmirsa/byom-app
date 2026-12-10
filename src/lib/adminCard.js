@@ -82,7 +82,6 @@ export function toAdminCardOwner(card) {
       pressKit: false,
       socialLinks: card.sections.platformLinks,
       bookingForm: card.sections.inquiryForm,
-      pressKitDownload: false,
       rateCardDownload: false,
     },
   }

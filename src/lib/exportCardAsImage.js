@@ -94,7 +94,8 @@ export async function exportCardAsImage(element, filename = 'byom-card.png') {
       width,
       height,
       pixelRatio: exportPixelRatio(width, height, 3),
-      cacheBust: true,
+      // Every asset is already a data: URL, so cache-busting query strings are unnecessary.
+      cacheBust: false,
       backgroundColor: '#0D0E12',
       filter: (node) => {
         // Exclude elements marked with data-export-ignore

@@ -14,6 +14,7 @@ import { STATUSES } from '../../lib/auth'
 import { startOfToday, toIsoDate } from '../../lib/format'
 import { ACCOUNT_TYPE_LABELS } from '../../lib/accountLabels'
 import { useCardMedia } from '../../lib/publicCard'
+import { hasPressKitContent } from '../../lib/mediaRows'
 import { fetchDjPrepStatuses, toggleDjPrepAccess } from '../../lib/djAdminUnlock'
 
 const FILTERS = [
@@ -165,7 +166,7 @@ export default function UserManagement() {
                         View Card
                       </button>
                       <button type="button" onClick={() => setEditingId(user.id)} className={SMALL_BUTTON}>
-                        Edit Profile
+                        Edit Card
                       </button>
                       <button
                         type="button"
@@ -287,6 +288,7 @@ export default function UserManagement() {
               owner={inspected}
               upcomingCount={upcomingCount}
               featuredMixes={featuredMixes}
+              hasPressLink={hasPressKitContent(inspectedMedia)}
             />
             <CardDownloads owner={inspected} media={inspectedMedia} />
           </div>

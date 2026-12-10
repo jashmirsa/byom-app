@@ -41,7 +41,6 @@ export const DEFAULT_CARD_VISIBILITY = {
   pressKit: true,
   socialLinks: true,
   bookingForm: true,
-  pressKitDownload: true,
   rateCardDownload: true,
 }
 
@@ -51,7 +50,6 @@ export const CARD_VISIBILITY_LABELS = {
   pressKit: 'Press kit link',
   socialLinks: 'Social links',
   bookingForm: 'Booking form',
-  pressKitDownload: 'Press Kit PDF Download',
   rateCardDownload: 'Rate Card Download',
 }
 

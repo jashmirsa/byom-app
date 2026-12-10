@@ -17,7 +17,7 @@ function Avatar({ src, initials }) {
 }
 
 // Shared card body for /card/:username and the admin Card Inspector. Renders only from the owner's own record.
-export default function CardProfile({ owner, upcomingCount, featuredMixes, roleLabel: roleOverride }) {
+export default function CardProfile({ owner, upcomingCount, featuredMixes, roleLabel: roleOverride, hasPressLink = false }) {
   const { brandKit } = owner
   const cardVisibility = { ...DEFAULT_CARD_VISIBILITY, ...owner.cardVisibility }
   const isDJ = owner.accountType === ACCOUNT_TYPES.DJ
@@ -68,7 +68,7 @@ export default function CardProfile({ owner, upcomingCount, featuredMixes, roleL
 
         <div className="flex flex-wrap gap-2">
             <Link to="/card/byom" className={BUTTON_GHOST}>What is BYOM?</Link>
-            {cardVisibility.pressKit && brandKit.username && (
+            {cardVisibility.pressKit && hasPressLink && brandKit.username && (
               <Link to={`/epk/${encodeURIComponent(brandKit.username)}`} className={BUTTON_GHOST}>
                 Press kit
               </Link>

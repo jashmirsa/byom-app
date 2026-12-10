@@ -10,6 +10,7 @@ import { BUTTON_PRIMARY, BUTTON_GHOST } from '../../lib/classes'
 import { normalizeSlug } from '../../lib/brandKit'
 import { toAdminCardOwner } from '../../lib/adminCard'
 import { sendBookingEmail } from '../../lib/bookingEmail'
+import { hasPressKitContent } from '../../lib/mediaRows'
 import { fetchCardOwner, fetchUpcomingGigCount, submitBookingEnquiry, useCardMedia } from '../../lib/publicCard'
 import { fetchPublicPressFolders } from '../../lib/pressFolders'
 import { useAuth } from '../../context/AuthContext'
@@ -263,6 +264,7 @@ export default function PublicCard({ username: routeUsername } = {}) {
           upcomingCount={upcomingCount}
           featuredMixes={featuredMixes}
           roleLabel={isOfficial ? 'Official' : undefined}
+          hasPressLink={hasPressKitContent(media)}
         />
 
         {isOfficial && (

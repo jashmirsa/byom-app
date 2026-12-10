@@ -46,6 +46,11 @@ export function mediaFromRows(pressRow, rateRow) {
   }
 }
 
+// The public press link only appears once the owner has saved press kit content.
+export function hasPressKitContent(media) {
+  return Boolean(media?.pressKit?.displayName?.trim() || media?.pressMedia?.length)
+}
+
 export async function fetchMediaRows(ownerId) {
   const [press, rate] = await Promise.all([
     supabase.from('press_kits').select('data').eq('owner_id', ownerId).maybeSingle(),

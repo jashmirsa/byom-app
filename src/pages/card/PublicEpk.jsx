@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Download, FileText, Folder, Image, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Download, Folder, Image, X } from 'lucide-react'
 import VerifiedBadge from '../../components/VerifiedBadge'
 import { fetchCardOwner } from '../../lib/publicCard'
 import { fetchMediaRows } from '../../lib/mediaRows'
 import { fetchPublicPressFolders } from '../../lib/pressFolders'
 import { PHOTO_CATEGORIES, slugify } from '../../lib/media'
-import { downloadPressKitPdf } from '../../lib/pressKitPdf'
 import { saveBlob } from '../../lib/fileDelivery'
 
 const FILTERS = ['All', ...PHOTO_CATEGORIES]
@@ -124,19 +123,6 @@ export default function PublicEpk() {
     }
   }
 
-  const downloadPdf = async () => {
-    if (!pressKit) return
-    setBusy(true)
-    setDownloadError('')
-    try {
-      await downloadPressKitPdf({ kit: pressKit, role: owner?.accountType === 'influencer' ? 'influencer' : 'dj', photos: selectedPhotos, mixes: [], verified: owner?.isVerified, logo: '' , mediaOnly: true })
-    } catch {
-      setDownloadError('The PDF could not be generated. Please try again.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   if (loading || loadedUsername !== username) return <PageMessage title="Press Media Kit" text="Loading press images…" />
   if (!owner || !media) return <PageMessage title="Press kit unavailable" text="This public press media kit could not be found." />
 
@@ -152,7 +138,6 @@ export default function PublicEpk() {
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={downloadAll} disabled={busy} className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs font-medium text-white transition hover:bg-white/10 disabled:opacity-50 sm:px-4"><Download className="h-4 w-4" />{busy ? 'Preparing…' : 'Download All'}</button>
-            <button type="button" onClick={downloadPdf} disabled={busy || selectedPhotos.length === 0} className="inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-50 sm:px-4"><FileText className="h-4 w-4" />Download PDF</button>
           </div>
           <p className="mt-2 text-right text-[11px] text-zinc-500">Press images download individually at full resolution.</p>
         </div>
