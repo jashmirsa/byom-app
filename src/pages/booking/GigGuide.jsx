@@ -13,7 +13,7 @@ import { useSaveAction } from '../../hooks/useSaveAction'
 import { downloadGigGuidePdf, gigGuideFileName } from '../../lib/gigGuidePdf'
 import { downloadGigGuidePng, renderGigGuideCanvas } from '../../lib/gigGuideExport'
 import { uploadIfDataUrl } from '../../lib/sync'
-import { VERIFIED_BADGE_SRC } from '../../lib/verifiedBadge'
+import { getVerifiedBadgeDataUrl } from '../../lib/verifiedBadge'
 import { hasGigPassed, sortGigs, formatGigDate } from '../../lib/bookings'
 import { BUTTON_GHOST, BUTTON_PRIMARY, FIELD_INPUT } from '../../lib/classes'
 import { addDays, parseIsoDate, startOfToday, toIsoDate } from '../../lib/format'
@@ -454,12 +454,11 @@ export default function GigGuide() {
                       {brandKit.displayName}
                       {isVerified && (
                         <img
-                          src={VERIFIED_BADGE_SRC}
+                          src={getVerifiedBadgeDataUrl()}
                           alt="Verified"
                           width={14}
                           height={14}
-                          className="h-3.5 w-3.5"
-                          style={{ display: 'block', flexShrink: 0, overflow: 'visible', margin: 1 }}
+                          style={{ width: '14px', height: '14px', display: 'inline-block', flexShrink: 0, objectFit: 'contain' }}
                         />
                       )}
                     </p>
@@ -470,12 +469,11 @@ export default function GigGuide() {
                   {brandKit.displayName}
                   {isVerified && (
                     <img
-                      src={VERIFIED_BADGE_SRC}
+                      src={getVerifiedBadgeDataUrl()}
                       alt="Verified"
                       width={16}
                       height={16}
-                      className="h-4 w-4"
-                      style={{ display: 'block', flexShrink: 0, overflow: 'visible', margin: 1 }}
+                      style={{ width: '16px', height: '16px', display: 'inline-block', flexShrink: 0, objectFit: 'contain' }}
                     />
                   )}
                 </p>

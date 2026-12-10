@@ -1,10 +1,38 @@
 // Brand colour for the blue verified tick (matches the VerifiedBadge component).
 export const VERIFIED_COLOR_RGB = [32, 213, 236]
 
-// Same circular tick as the VerifiedBadge component, as an image so html2canvas can rasterise it.
-const VERIFIED_BADGE_SVG =
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#20D5EC"/><stop offset="1" stop-color="#00B2FF"/></linearGradient></defs><circle cx="12" cy="12" r="12" fill="url(#g)"/><path d="M7.4 12.3l3 3 6.2-6.4" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-export const VERIFIED_BADGE_SRC = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(VERIFIED_BADGE_SVG)}`
+const BADGE_PX = 64
+let badgeDataUrl = null
+
+// Same circular tick as the VerifiedBadge component, rasterised to a 64px PNG so html2canvas
+// renders it reliably on mobile (inline SVG and SVG data URIs were cropped there).
+export function getVerifiedBadgeDataUrl() {
+  if (badgeDataUrl) return badgeDataUrl
+  const canvas = document.createElement('canvas')
+  canvas.width = BADGE_PX
+  canvas.height = BADGE_PX
+  const ctx = canvas.getContext('2d')
+  // Coordinates below are the 24-unit SVG design scaled to 64px.
+  const scale = BADGE_PX / 24
+  const gradient = ctx.createLinearGradient(0, 0, BADGE_PX, BADGE_PX)
+  gradient.addColorStop(0, '#20D5EC')
+  gradient.addColorStop(1, '#00B2FF')
+  ctx.fillStyle = gradient
+  ctx.beginPath()
+  ctx.arc(BADGE_PX / 2, BADGE_PX / 2, BADGE_PX / 2, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = 2.2 * scale
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(7.4 * scale, 12.3 * scale)
+  ctx.lineTo(10.4 * scale, 15.3 * scale)
+  ctx.lineTo(16.6 * scale, 8.9 * scale)
+  ctx.stroke()
+  badgeDataUrl = canvas.toDataURL('image/png')
+  return badgeDataUrl
+}
 
 // Draws a vector verified badge (filled circle with a white check) centred on cx, cy.
 // r is the radius in jsPDF units (points).
