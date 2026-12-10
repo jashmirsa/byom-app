@@ -246,9 +246,13 @@ export default function AppShell() {
 
       <MobileTabBar
         isAdminWorkspace={isAdminWorkspace}
-        isAdmin={isAdmin}
-        switchLabel={switchLabel}
-        onSwitch={() => handleSwitch(isAdminWorkspace ? WORKSPACES.PERSONAL : WORKSPACES.ADMIN)}
+        isNativeApp={isNativeApp}
+        onReportBug={() => setFeedbackOpen(true)}
+        adminProfile={
+          isAdminWorkspace
+            ? { name: profile.displayName, role: profile.roleLabel, avatarUrl: profile.avatarUrl || adminCard.profilePicture }
+            : null
+        }
       />
       {feedbackOpen && <BetaFeedbackModal onClose={() => setFeedbackOpen(false)} />}
     </div>

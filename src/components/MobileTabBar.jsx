@@ -1,9 +1,19 @@
 import { useState } from 'react'
-import { Menu, X } from 'lucide-react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { Download, Gauge, Menu, MessageSquareWarning, MonitorPlay, Shield, SlidersHorizontal, Users, X } from 'lucide-react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAccount } from '../context/AccountContext'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
 import { getVisiblePages } from '../data/navigation'
+
+const ADMIN_TABS = [
+  { to: '/admin/home', label: 'Home', icon: Gauge },
+  { to: '/admin/users', label: 'Users', icon: Users },
+  { to: '/admin/homepage', label: 'Homepage', icon: MonitorPlay },
+  { to: '/admin/studio', label: 'Studio', icon: SlidersHorizontal },
+]
+
+const COMPACT_ACTION_CLASS =
+  'flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.03] px-2 py-1.5 text-xs text-white/60 transition hover:text-white'
 
 const tabClass = (isActive) =>
   `flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition ${
@@ -60,7 +70,7 @@ function SheetGroup({ label, children }) {
   )
 }
 
-export default function MobileTabBar({ isAdminWorkspace }) {
+export default function MobileTabBar({ isAdminWorkspace, isNativeApp, onReportBug, adminProfile }) {
   const { pathname } = useLocation()
   const { isDJ } = useAccount()
   const { sidebarSections, adminSidebarFolders, resolvePath } = useNavigationOrder()
@@ -84,6 +94,22 @@ export default function MobileTabBar({ isAdminWorkspace }) {
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-black/80 px-2 pt-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
       >
+        {isAdminWorkspace &&
+          ADMIN_TABS.map((tab) => {
+            const Icon = tab.icon
+            return (
+              <NavLink key={tab.to} to={tab.to} onClick={close} className={({ isActive }) => tabClass(isActive)}>
+                {({ isActive }) => (
+                  <>
+                    <span className={`flex h-7 w-14 items-center justify-center rounded-full transition ${isActive ? 'bg-white/10' : ''}`}>
+                      <Icon className="h-5 w-5" strokeWidth={isActive ? 2 : 1.75} aria-hidden="true" />
+                    </span>
+                    {tab.label}
+                  </>
+                )}
+              </NavLink>
+            )
+          })}
         {!isAdminWorkspace &&
           tabSections.map((section) => {
             const Icon = section.icon
@@ -147,6 +173,34 @@ export default function MobileTabBar({ isAdminWorkspace }) {
             )
           })}
 
+          <div className="mt-2 grid grid-cols-2 gap-2 border-t border-white/10 p-2">
+            {!isNativeApp && (
+              <Link to="/download" onClick={close} aria-label="Get the App" className={COMPACT_ACTION_CLASS}>
+                <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                Get the App
+              </Link>
+            )}
+            <button type="button" onClick={() => { close(); onReportBug?.() }} aria-label="Report Bug / Beta Feedback" className={COMPACT_ACTION_CLASS}>
+              <MessageSquareWarning className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              Report Bug
+            </button>
+          </div>
+
+          {isAdminWorkspace && adminProfile && (
+            <div className="mt-2 flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-2">
+              {adminProfile.avatarUrl ? (
+                <img src={adminProfile.avatarUrl} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+              ) : (
+                <div aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/[0.06] text-white">
+                  <Shield className="h-4 w-4" strokeWidth={1.75} />
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-white">{adminProfile.name}</p>
+                <p className="truncate text-[11px] text-zinc-400">{adminProfile.role}</p>
+              </div>
+            </div>
+          )}
         </Sheet>
       )}
     </>
