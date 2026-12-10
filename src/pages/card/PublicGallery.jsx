@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Download } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { fetchCardOwner } from '../../lib/publicCard'
 import { fetchPressFolderBySlug } from '../../lib/pressFolders'
 import { fetchMediaRows } from '../../lib/mediaRows'
@@ -87,14 +87,6 @@ export default function PublicGallery() {
       <div className="glass sticky top-0 z-40 border-b border-white/5 backdrop-blur-xl">
         <div className="mx-auto max-w-6xl px-4 pb-4 pt-16 sm:px-6 lg:px-8">
           <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => navigate(`/card/${username}`)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 hover:bg-white/5 transition"
-              aria-label="Back to booking card"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
             <div className="flex-1 min-w-0">
               <h1 className="font-display text-lg font-semibold text-white truncate">{folder.title}</h1>
               {folder.description && (

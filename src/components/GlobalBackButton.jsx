@@ -27,7 +27,7 @@ export default function GlobalBackButton() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
 
-  if (pathname === '/' && !currentUser && window.history.length <= 1) return null
+  if (pathname === '/') return null
 
   const homePath = currentUser ? (isAdmin ? ADMIN_DEFAULT_PATH : DEFAULT_PATH) : '/'
   const inShell = Boolean(slot)
