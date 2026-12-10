@@ -450,16 +450,34 @@ export default function GigGuide() {
                     className="block h-11 w-auto max-w-[190px] bg-transparent object-contain sm:h-12"
                   />
                   {brandKit.displayName && (
-                    <p className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase" style={{ color: SOFT }}>
+                    <p className="flex items-center gap-2 overflow-visible py-0.5 text-xs font-semibold tracking-widest uppercase" style={{ color: SOFT }}>
                       {brandKit.displayName}
-                      {isVerified && <img src={VERIFIED_BADGE_SRC} alt="Verified" className="h-3.5 w-3.5" />}
+                      {isVerified && (
+                        <img
+                          src={VERIFIED_BADGE_SRC}
+                          alt="Verified"
+                          width={14}
+                          height={14}
+                          className="h-3.5 w-3.5"
+                          style={{ display: 'block', flexShrink: 0, overflow: 'visible', margin: 1 }}
+                        />
+                      )}
                     </p>
                   )}
                 </div>
               ) : (
-                <p className="flex items-center gap-2 font-display text-lg font-bold uppercase" style={{ color: TEXT }}>
+                <p className="flex items-center gap-2 overflow-visible py-0.5 font-display text-lg font-bold uppercase" style={{ color: TEXT }}>
                   {brandKit.displayName}
-                  {isVerified && <img src={VERIFIED_BADGE_SRC} alt="Verified" className="h-4 w-4" />}
+                  {isVerified && (
+                    <img
+                      src={VERIFIED_BADGE_SRC}
+                      alt="Verified"
+                      width={16}
+                      height={16}
+                      className="h-4 w-4"
+                      style={{ display: 'block', flexShrink: 0, overflow: 'visible', margin: 1 }}
+                    />
+                  )}
                 </p>
               )}
               <h3 className="font-display text-3xl leading-tight font-bold uppercase" style={{ color: TEXT }}>{title}</h3>
