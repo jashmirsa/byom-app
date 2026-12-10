@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ImagePlus, RotateCcw, Upload, X } from 'lucide-react'
 import HomepageView from '../../components/homepage/HomepageView'
+import AutoplayVideo from '../../components/homepage/AutoplayVideo'
 import {
   BottomCtaEditor, ColorsEditor, FeaturesEditor, FooterEditor, HeaderEditor, Section, SetupEditor, Slider, ColorField,
 } from '../../components/homepage/HomepageEditors'
@@ -28,7 +29,7 @@ function VideoUploader({ url, progress, onFile, onRemove }) {
   }
 
   return <div className="flex flex-col gap-3">
-    {url && !uploading && <video key={url} src={url} muted loop autoPlay playsInline className="aspect-video w-full rounded-xl border border-white/10 object-cover" />}
+    {url && !uploading && <AutoplayVideo key={url} src={url} className="aspect-video w-full rounded-xl border border-white/10" />}
     <div
       onDragOver={(event) => { event.preventDefault(); setDragging(true) }}
       onDragLeave={() => setDragging(false)}
@@ -69,7 +70,7 @@ function LivePreview({ settings, viewportRef }) {
     return () => observer.disconnect()
   }, [settings, viewportRef])
 
-  return <div ref={viewportRef} className="h-[min(80vh,860px)] overflow-y-auto overscroll-contain rounded-2xl border border-white/[0.08] bg-[#09090b]">
+  return <div ref={viewportRef} className="h-[min(80vh,860px)] w-full max-w-full overflow-y-auto overscroll-contain rounded-2xl border border-white/[0.08] bg-[#09090b]">
     <div style={{ height, position: 'relative', overflow: 'hidden' }}>
       <div ref={innerRef} inert style={{ width: PREVIEW_WIDTH, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
         <HomepageView settings={settings} sticky={false} />
@@ -78,12 +79,15 @@ function LivePreview({ settings, viewportRef }) {
   </div>
 }
 
+const STUDIO_TABS = [{ value: 'edit', label: 'Edit' }, { value: 'preview', label: 'Preview' }]
+
 export default function HomepageStudio() {
   const { settings: saved, loaded, reload } = useHomepageSettings()
   const { notify } = useToast()
   const [draft, setDraft] = useState(null)
   const [uploadProgress, setUploadProgress] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [mobileView, setMobileView] = useState('edit')
   const viewportRef = useRef(null)
 
   useEffect(() => {
@@ -137,20 +141,24 @@ export default function HomepageStudio() {
     }
   }
 
-  return <div className="flex flex-col gap-6">
+  return <div className="flex w-full min-w-0 max-w-full flex-col gap-6 overflow-x-hidden lg:overflow-visible">
     <PageHeader
       eyebrow="Content & Brand"
       title="Homepage Studio"
       description="Design the pre-login landing page at byom.co.za. Changes appear in the preview instantly and go live when published."
-      actions={<>
-        {dirty && <span className="text-xs text-amber-300">Unsaved changes</span>}
-        <button type="button" disabled={!dirty || saving} onClick={() => setDraft(saved)} className={`${BUTTON_GHOST} rounded-full px-4 py-2 text-xs`}><RotateCcw className="h-3.5 w-3.5" /> Discard</button>
-        <button type="button" disabled={!dirty || saving || uploadProgress !== null} onClick={publish} className={`${BUTTON_PRIMARY} rounded-full px-5 py-2 text-xs`}>{saving ? 'Publishing…' : 'Save & Publish'}</button>
-      </>}
+      actions={<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+        {dirty && <span className="w-full text-xs text-amber-300 sm:w-auto">Unsaved changes</span>}
+        <button type="button" disabled={!dirty || saving} onClick={() => setDraft(saved)} className={`${BUTTON_GHOST} flex-1 rounded-full px-4 py-2 text-xs sm:flex-none`}><RotateCcw className="h-3.5 w-3.5" /> Discard</button>
+        <button type="button" disabled={!dirty || saving || uploadProgress !== null} onClick={publish} className={`${BUTTON_PRIMARY} flex-1 rounded-full px-5 py-2 text-xs sm:flex-none`}>{saving ? 'Publishing…' : 'Save & Publish'}</button>
+      </div>}
     />
 
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-      <div className="flex flex-col gap-5">
+    <div role="tablist" aria-label="Studio view" className="grid w-full grid-cols-2 gap-2 rounded-full border border-white/10 bg-[#111114] p-1 lg:hidden">
+      {STUDIO_TABS.map((tab) => <button key={tab.value} type="button" role="tab" aria-selected={mobileView === tab.value} onClick={() => setMobileView(tab.value)} className={`rounded-full px-4 py-2 text-xs font-medium transition ${mobileView === tab.value ? 'bg-white text-black' : 'text-zinc-300 hover:bg-white/5'}`}>{tab.label}</button>)}
+    </div>
+
+    <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+      <div className={`${mobileView === 'edit' ? 'flex' : 'hidden'} min-w-0 w-full max-w-full flex-col gap-5 lg:flex`}>
         <Section title="Hero copy" description="The headline supports a line break, which splits it into two tones." target="hero" onFocus={focusPreview}>
           <TextField label="Headline" rows={2} value={draft.heroTitle} onChange={set('heroTitle')} />
           <TextField label="Subheadline" rows={3} value={draft.heroSubtitle} onChange={set('heroSubtitle')} />
@@ -188,7 +196,7 @@ export default function HomepageStudio() {
         </Section>
 
         <Section title="Gradient overlay" description="Sits over the video so the text stays readable." target="hero" onFocus={focusPreview}>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <ColorField label="Top / start" value={draft.gradientStartColor} onChange={(value) => setValue('gradientStartColor', value)} />
             <ColorField label="Bottom / end" value={draft.gradientEndColor} onChange={(value) => setValue('gradientEndColor', value)} />
           </div>
@@ -223,7 +231,7 @@ export default function HomepageStudio() {
         <FooterEditor draft={draft} setField={setValue} onFocus={focusPreview} />
       </div>
 
-      <div className="flex flex-col gap-3 lg:sticky lg:top-6 lg:self-start">
+      <div className={`${mobileView === 'preview' ? 'flex' : 'hidden'} min-w-0 w-full max-w-full flex-col gap-3 overflow-hidden lg:sticky lg:top-6 lg:flex lg:self-start lg:overflow-visible`}>
         <div className="flex items-center justify-between">
           <h2 className="font-display text-sm font-semibold text-white">Live preview</h2>
           <span className="text-[11px] text-zinc-500">Updates as you edit</span>

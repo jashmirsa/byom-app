@@ -10,7 +10,7 @@ import {
   HOMEPAGE_PREVIEW_MAX_BYTES, HOMEPAGE_PREVIEW_TYPES, uploadFeaturePreview, uploadHomepageLogo,
 } from '../../lib/homepageSettings'
 
-const SURFACE = 'rounded-2xl border border-white/[0.08] bg-[#111114] p-5'
+const SURFACE = 'min-w-0 max-w-full rounded-2xl border border-white/[0.08] bg-[#111114] p-4 sm:p-6'
 const HEX_PATTERN = /^#[0-9a-f]{6}$/i
 const MAX_LIST_ITEMS = 12
 const SEGMENT_BUTTON = 'rounded-xl border px-2 py-2 text-[11px] transition'
@@ -48,11 +48,11 @@ export function ColorField({ label, value, fallback, onChange }) {
     if (HEX_PATTERN.test(next)) onChange(next.toLowerCase())
   }
 
-  return <div className="flex items-center justify-between gap-3 text-xs text-zinc-400">
+  return <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
     <span>{label}</span>
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       {fallback && fallback !== value && <button type="button" onClick={() => onChange(fallback)} aria-label={`Reset ${label} to default`} className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/5"><RotateCcw className="h-3 w-3" />Reset</button>}
-      <input value={text} maxLength={7} onChange={(event) => commitText(event.target.value.trim())} aria-label={`${label} hex value`} className="w-24 rounded-lg border border-white/10 bg-[#0b0b0e] px-2 py-1.5 font-mono text-xs text-white outline-none focus:border-white/30" />
+      <input value={text} maxLength={7} onChange={(event) => commitText(event.target.value.trim())} aria-label={`${label} hex value`} className="w-20 min-w-0 rounded-lg border border-white/10 bg-[#0b0b0e] px-2 py-1.5 font-mono text-xs text-white outline-none focus:border-white/30 sm:w-24" />
       <input type="color" value={value} onChange={(event) => onChange(event.target.value)} aria-label={label} className="h-9 w-12 cursor-pointer rounded-lg border border-white/10 bg-transparent" />
     </div>
   </div>

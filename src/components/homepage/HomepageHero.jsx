@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDownRight, ArrowRight, Camera, Compass, Mic2, Music2, Network } from 'lucide-react'
+import AutoplayVideo from './AutoplayVideo'
 import HomepageLink, { ACCENT_BUTTON_PROPS } from './HomepageLink'
 import { gradientBackground, normalizeHomepage, parseYouTubeId } from '../../lib/homepageSettings'
 
@@ -46,7 +47,7 @@ export default function HomepageHero({ settings, onOpenAuth }) {
             className="absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 border-0"
           />
         ) : (
-          <video key={hero.heroVideoUrl} src={hero.heroVideoUrl} autoPlay muted loop playsInline className="absolute inset-0 h-full w-full object-cover" />
+          <AutoplayVideo key={hero.heroVideoUrl} src={hero.heroVideoUrl} className="absolute inset-0 h-full w-full" />
         )}
       </div>
     )}
