@@ -1,4 +1,4 @@
-import { CreditCard, LayoutTemplate } from 'lucide-react'
+import { CreditCard, Globe, LayoutTemplate } from 'lucide-react'
 import { SECTIONS } from '../data/navigation'
 
 export const ADMIN_LAYOUT_KEY = 'admin_nav_config'
@@ -9,7 +9,7 @@ const DEFAULT_FOLDERS = [
   { id: 'admin-overview', label: 'Overview', hidden: false, pageIds: ['admin-home', 'command-center', 'admin-profile'] },
   { id: 'admin-people', label: 'User Management', hidden: false, pageIds: ['admin-users', 'admin-create'] },
   { id: 'admin-content', label: 'Content & Brand', hidden: false, pageIds: ['admin-studio', 'admin-brands', 'admin-broadcast', 'admin-homepage'] },
-  { id: 'admin-tools', label: 'Tools', hidden: false, pageIds: ['admin-menu', 'admin-rate-card'] },
+  { id: 'admin-tools', label: 'Tools', hidden: false, pageIds: ['admin-menu', 'admin-rate-card', 'admin-social'] },
 ]
 
 const BLOCK_TYPES = ['heading', 'card', 'metric', 'link']
@@ -19,6 +19,7 @@ function staticAdminPages() {
   return [
     ...pages,
     { id: 'admin-rate-card', label: 'Rate Cards', icon: CreditCard, path: '/media/rate-card', description: 'Open the rate card builder.' },
+    { id: 'admin-social', label: 'Social Hub', icon: Globe, path: '/social', description: 'Post and manage social platforms from BYOM.' },
   ]
 }
 

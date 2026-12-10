@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, session, shell, WebContentsView } from 'electron'
 import { spawn } from 'node:child_process'
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -195,6 +195,122 @@ ipcMain.handle('git:push-live', async (event, commitMessage) => {
   }
 })
 
+const SOCIAL_PARTITION = 'persist:byom-social'
+let socialView = null
+let socialBounds = { x: 0, y: 0, width: 0, height: 0 }
+
+// Returns a normalised http(s) href, or null for anything else.
+function normalizeWebUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl)
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null
+  } catch {
+    return null
+  }
+}
+
+function isMainWindowSender(event) {
+  return Boolean(mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents)
+}
+
+function sendSocialNavigation(view) {
+  if (!mainWindow || mainWindow.isDestroyed() || view.webContents.isDestroyed()) return
+  mainWindow.webContents.send('social-view:navigated', {
+    url: view.webContents.getURL(),
+    canGoBack: view.webContents.canGoBack(),
+    canGoForward: view.webContents.canGoForward(),
+  })
+}
+
+let socialHeadersConfigured = false
+
+// Scoped to the social partition only, so the rest of the app keeps its own security headers.
+function configureSocialSession() {
+  if (socialHeadersConfigured) return
+  socialHeadersConfigured = true
+  session.fromPartition(SOCIAL_PARTITION).webRequest.onHeadersReceived((details, callback) => {
+    const responseHeaders = { ...details.responseHeaders }
+    for (const key of Object.keys(responseHeaders)) {
+      const name = key.toLowerCase()
+      if (name === 'x-frame-options') {
+        delete responseHeaders[key]
+      } else if (name === 'content-security-policy' || name === 'content-security-policy-report-only') {
+        responseHeaders[key] = responseHeaders[key].map((policy) => policy.replace(/frame-ancestors[^;]*;?/gi, ''))
+      }
+    }
+    callback({ responseHeaders })
+  })
+}
+
+function ensureSocialView() {
+  if (socialView && !socialView.webContents.isDestroyed()) return socialView
+
+  configureSocialSession()
+  // Persistent partition keeps Instagram, TikTok and YouTube logins across restarts. No preload is attached to web content.
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: SOCIAL_PARTITION,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  })
+  view.webContents.setUserAgent(`Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`)
+  view.setVisible(false)
+
+  const blockNonWebNavigation = (event, url) => {
+    if (!normalizeWebUrl(url)) event.preventDefault()
+  }
+  view.webContents.on('will-navigate', blockNonWebNavigation)
+  view.webContents.on('will-redirect', blockNonWebNavigation)
+  view.webContents.on('did-navigate', () => sendSocialNavigation(view))
+  view.webContents.on('did-navigate-in-page', () => sendSocialNavigation(view))
+  view.webContents.setWindowOpenHandler(({ url }) => {
+    const webUrl = normalizeWebUrl(url)
+    if (webUrl) void view.webContents.loadURL(webUrl).catch((error) => console.error('Social view failed to load:', error))
+    return { action: 'deny' }
+  })
+
+  mainWindow.contentView.addChildView(view)
+  socialView = view
+  return view
+}
+
+function setSocialBounds(rect) {
+  const toPx = (value) => Math.max(0, Math.round(Number(value) || 0))
+  socialBounds = { x: toPx(rect?.x), y: toPx(rect?.y), width: toPx(rect?.width), height: toPx(rect?.height) }
+  if (socialView && !socialView.webContents.isDestroyed()) socialView.setBounds(socialBounds)
+}
+
+ipcMain.handle('social-view:open', (event, rawUrl) => {
+  if (!isMainWindowSender(event)) return { ok: false, error: 'Untrusted request.' }
+  const url = normalizeWebUrl(rawUrl)
+  if (!url) return { ok: false, error: 'Only http and https links can be opened here.' }
+  const view = ensureSocialView()
+  view.setBounds(socialBounds)
+  view.setVisible(true)
+  if (view.webContents.getURL() !== url) {
+    void view.webContents.loadURL(url).catch((error) => console.error('Social view failed to load:', error))
+  }
+  return { ok: true, error: null }
+})
+
+ipcMain.on('social-view:bounds', (event, rect) => {
+  if (isMainWindowSender(event)) setSocialBounds(rect)
+})
+
+ipcMain.on('social-view:nav', (event, action) => {
+  if (!isMainWindowSender(event) || !socialView || socialView.webContents.isDestroyed()) return
+  const { webContents } = socialView
+  if (action === 'back' && webContents.canGoBack()) webContents.goBack()
+  else if (action === 'forward' && webContents.canGoForward()) webContents.goForward()
+  else if (action === 'reload') webContents.reload()
+})
+
+ipcMain.on('social-view:hide', (event) => {
+  if (isMainWindowSender(event) && socialView && !socialView.webContents.isDestroyed()) socialView.setVisible(false)
+})
+
 function createWindow() {
   const window = new BrowserWindow({
     width: 1440,
@@ -213,12 +329,16 @@ function createWindow() {
       height: 36,
     },
     webPreferences: {
-      preload: join(electronDir, 'preload.js'),
+      preload: join(electronDir, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   })
   mainWindow = window
+  window.on('closed', () => {
+    socialView = null
+  })
 
   const openInternalUrl = (internalUrl) => {
     const target = new URL(internalUrl)

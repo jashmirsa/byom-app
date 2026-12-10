@@ -10,6 +10,7 @@
   FileText,
   Files,
   Gauge,
+  Globe,
   Handshake,
   ImagePlus,
   Info,
@@ -141,6 +142,15 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'social',
+    slug: 'social',
+    label: 'Social Hub',
+    icon: Globe,
+    pages: [
+      { id: 'social-hub', label: 'Social Hub', icon: Globe, path: '/social', description: 'Post and manage Instagram, TikTok, YouTube and X from BYOM.' },
+    ],
+  },
+  {
     id: 'account',
     slug: 'account',
     label: 'Account & Settings',
@@ -260,7 +270,7 @@ export function getMenuSectionDefinitions(menuType = 'all') {
       .map((section) => ({ ...section, pages: section.pages.filter((page) => !page.influencerOnly) }))
   }
   if (menuType === 'influencer') {
-    const influencerOrder = ['overview', 'brand-deals', 'invoices-influencer', 'media', 'networking', 'help', 'account', 'notifications']
+    const influencerOrder = ['overview', 'brand-deals', 'invoices-influencer', 'media',     'networking', 'social', 'help', 'account', 'notifications']
     const definitions = new Map(
       SECTIONS
         .filter((section) => !section.adminOnly && !section.djOnly)

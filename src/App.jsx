@@ -48,6 +48,7 @@ import AdminHome from './pages/admin/AdminHome'
 import AdminProfile from './pages/admin/AdminProfile'
 import MenuManager from './pages/admin/MenuManager'
 import HomepageStudio from './pages/admin/HomepageStudio'
+import SocialHub from './pages/social/SocialHub'
 import CustomPageView from './pages/custom/CustomPageView'
 import FeatureGate from './components/FeatureGate'
 import HelpGuideTab from './pages/help/HelpGuideTab'
@@ -99,6 +100,7 @@ const PAGE_COMPONENTS = {
   'admin-brands': VerifiedBrands,
   'admin-homepage': HomepageStudio,
   'command-center': CommandCenter,
+  'social-hub': SocialHub,
 }
 
 export default function App() {
@@ -136,7 +138,7 @@ export default function App() {
             ) : section.adminOnly ? (
               <AdminOnly>{element}</AdminOnly>
             ) : (
-              <PersonalOnly allowAdminWorkspace={page.id === 'rate-card'}>
+              <PersonalOnly allowAdminWorkspace={page.id === 'rate-card' || page.id === 'social-hub'}>
                 <FeatureGate pageId={page.id}>{element}</FeatureGate>
               </PersonalOnly>
             )
