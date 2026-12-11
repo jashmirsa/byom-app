@@ -218,45 +218,6 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
                   })}
                 </ul>
               )}
-              {isOpen && (
-                <ul className="mt-1 mb-2 ml-[22px] space-y-0.5 border-l border-white/10 pl-3">
-                  {pages.map((page) => {
-                    if (isPageLocked(page)) {
-                      return (
-                        <li key={page.id}>
-                          <button
-                            type="button"
-                            aria-disabled="true"
-                            onClick={() => notify(LOCKED_MESSAGE, 'info')}
-                            className="flex w-full cursor-not-allowed items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs leading-snug text-zinc-500 opacity-45"
-                          >
-                            <Lock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                            <span className="min-w-0 flex-1 truncate">{page.label}</span>
-                            <span className="rounded border border-white/10 px-1 text-[9px] tracking-wide uppercase">Locked</span>
-                          </button>
-                        </li>
-                      )
-                    }
-
-                    return (
-                      <li key={page.id}>
-                        <NavLink
-                          to={page.path}
-                          onClick={onNavigate}
-                          className={({ isActive: pageActive }) => {
-                            const highlighted = pageActive || Boolean(page.activePaths?.includes(pathname))
-                            return `block rounded-lg px-2.5 py-1.5 text-xs leading-snug transition ${
-                              highlighted ? 'bg-white/10 text-accent' : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
-                            }`
-                          }}
-                        >
-                          {page.label}
-                        </NavLink>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
               {index === 0 && <PluginSidebarLinks />}
             </li>
           )
@@ -272,7 +233,9 @@ const PLUGIN_ICONS = { Puzzle, Music, Box, Sparkles, Star, Package, Layers, Zap,
 function PluginSidebarLinks() {
   const { installed } = useDesktopPlugins()
   if (installed.length === 0) return null
-  const items = [...installed].sort((a, b) => (a.sidebar?.order ?? 0) - (b.sidebar?.order ?? 0))
+  const items = [...new Map(installed.map((plugin) => [plugin.id ?? plugin.slug, plugin])).values()].sort(
+    (a, b) => (a.sidebar?.order ?? 0) - (b.sidebar?.order ?? 0),
+  )
   return (
     <div className="mt-4 border-t border-white/10 pt-3">
       <p className="px-2 pb-1 text-[11px] font-medium tracking-[0.2em] text-zinc-500 uppercase">Plugins</p>
