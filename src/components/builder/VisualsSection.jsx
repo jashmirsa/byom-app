@@ -10,6 +10,8 @@ import { BUTTON_GHOST } from '../../lib/classes'
 import { PHOTO_ACCEPT_TYPES, PHOTO_CATEGORIES, PHOTO_MAX_BYTES, readPressPhoto } from '../../lib/media'
 
 const LOGO_OPTIONS = { maxDimension: 480, outputType: 'image/png' }
+const COMPACT_BUTTON =
+  'inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-zinc-200 transition hover:bg-white/[0.06]'
 
 // Section 2: profile photo, cover, logo and the press photo library used by the EPK.
 // Images save as soon as they upload, the same as before, so the card and sidebar never show stale art.
@@ -18,6 +20,7 @@ export default function VisualsSection() {
   const { pressMedia, pressKit, togglePressKitPhoto, movePressKitPhoto, addPressPhotos } = useMedia()
   const { notify } = useToast()
   const [isUploading, setIsUploading] = useState(false)
+  const [showManager, setShowManager] = useState(false)
 
   const selectedIds = pressKit.selectedImageIds
   const selectedPhotos = selectedIds.map((id) => pressMedia.find((photo) => photo.id === id)).filter(Boolean)
@@ -57,49 +60,58 @@ export default function VisualsSection() {
   }
 
   return (
-    <section id="builder-visuals" className="glass scroll-mt-28 flex flex-col gap-6 rounded-2xl p-6">
+    <section id="builder-visuals" className="glass scroll-mt-28 flex flex-col gap-4 rounded-2xl p-5">
       <div>
-        <h2 className="text-sm font-semibold text-white">2. Visuals & Brand Assets</h2>
-        <p className="mt-1 text-xs text-zinc-500">Images save as soon as they upload. Changes show on your card and EPK straight away.</p>
+        <h2 className="text-sm font-semibold text-white">1. Visuals & Brand Assets</h2>
+        <p className="mt-1 text-xs text-zinc-500">Uploads save automatically across your card and EPK.</p>
       </div>
 
-      <ImageDropzone
-        label="Profile picture"
-        hint="Square works best. Drag and zoom to frame it after upload."
-        value={brandKit.profilePicture}
-        onChange={(profilePicture) =>
-          saveImage({ profilePicture }, profilePicture ? 'Profile picture updated' : 'Profile picture removed')
-        }
-        framing={FRAME_PRESETS.avatar}
-        previewClassName="h-24 w-24 shrink-0 rounded-full bg-white/5 object-cover"
-      />
-      <ImageDropzone
-        label="Cover photo"
-        hint="Wide landscape image. Drag and zoom to frame it after upload."
-        value={brandKit.coverPhoto}
-        onChange={(coverPhoto) => saveImage({ coverPhoto }, coverPhoto ? 'Cover photo updated' : 'Cover photo removed')}
-        framing={FRAME_PRESETS.cover}
-        previewClassName="aspect-[16/5] w-full rounded-xl bg-white/5 object-cover"
-      />
-      <ImageDropzone
-        label="Official logo"
-        hint="PNG, JPEG, WebP or SVG (SVG up to 300 KB)."
-        value={brandKit.logo}
-        onChange={(logo) => saveImage({ logo }, logo ? 'Logo updated' : 'Logo removed')}
-        options={LOGO_OPTIONS}
-      />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <ImageDropzone
+          compact
+          label="Profile picture"
+          hint="Square, 1:1"
+          value={brandKit.profilePicture}
+          onChange={(profilePicture) =>
+            saveImage({ profilePicture }, profilePicture ? 'Profile picture updated' : 'Profile picture removed')
+          }
+          framing={FRAME_PRESETS.avatar}
+          previewClassName="mx-auto h-16 w-16 rounded-full bg-white/5 object-cover"
+        />
+        <ImageDropzone
+          compact
+          label="Cover photo"
+          hint="Wide landscape"
+          value={brandKit.coverPhoto}
+          onChange={(coverPhoto) => saveImage({ coverPhoto }, coverPhoto ? 'Cover photo updated' : 'Cover photo removed')}
+          framing={FRAME_PRESETS.cover}
+          previewClassName="h-16 w-full rounded-lg bg-white/5 object-cover"
+        />
+        <ImageDropzone
+          compact
+          label="Official logo"
+          hint="PNG, JPEG, WebP or SVG"
+          value={brandKit.logo}
+          onChange={(logo) => saveImage({ logo }, logo ? 'Logo updated' : 'Logo removed')}
+          options={LOGO_OPTIONS}
+          previewClassName="h-16 w-full rounded-lg bg-white/5 object-contain p-2"
+        />
+      </div>
 
-      <div className="flex flex-col gap-4 border-t border-white/10 pt-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-semibold text-white">Press photos</h3>
-            <p className="mt-1 text-xs text-zinc-500">Pick and order the photos shown in your EPK and PDF.</p>
+      <div className="flex flex-col gap-3 border-t border-white/10 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex -space-x-2">
+              {selectedPhotos.slice(0, 5).map((photo) => (
+                <img key={photo.id} src={photo.dataUrl} alt="" className="h-8 w-8 rounded-md border border-white/20 object-cover object-top" />
+              ))}
+            </div>
+            <span className="text-xs text-zinc-400">Press photos: {selectedIds.length} selected</span>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-zinc-400">{selectedIds.length} selected</span>
-            <label className={`${BUTTON_GHOST} cursor-pointer ${isUploading ? 'pointer-events-none opacity-60' : ''}`}>
-              <Upload className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              {isUploading ? 'Uploading...' : 'Upload photos'}
+          <div className="flex items-center gap-2">
+            <label className={`${COMPACT_BUTTON} cursor-pointer ${isUploading ? 'pointer-events-none opacity-60' : ''}`}>
+              <Upload className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              {isUploading ? 'Uploading...' : 'Upload'}
               <input
                 type="file"
                 accept={PHOTO_ACCEPT_TYPES.join(',')}
@@ -109,10 +121,13 @@ export default function VisualsSection() {
                 disabled={isUploading}
               />
             </label>
+            <button type="button" onClick={() => setShowManager((open) => !open)} aria-expanded={showManager} className={COMPACT_BUTTON}>
+              {showManager ? 'Hide' : 'Manage'}
+            </button>
           </div>
         </div>
 
-        {selectedPhotos.length > 0 && (
+        {showManager && selectedPhotos.length > 0 && (
           <ol className="flex flex-col gap-2" aria-label="Photo order in press kit">
             {selectedPhotos.map((photo, index) => (
               <li key={photo.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-2">
@@ -151,7 +166,7 @@ export default function VisualsSection() {
           </ol>
         )}
 
-        {pressMedia.length === 0 ? (
+        {showManager && (pressMedia.length === 0 ? (
           <p className="text-sm text-zinc-400">
             No press photos yet. Upload above or{' '}
             <Link to="/media/upload-press" className="text-white underline underline-offset-4">
@@ -184,7 +199,7 @@ export default function VisualsSection() {
               )
             })}
           </div>
-        )}
+        ))}
       </div>
     </section>
   )

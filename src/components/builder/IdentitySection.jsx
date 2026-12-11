@@ -36,7 +36,7 @@ export default function IdentitySection({ draft, setDraft }) {
   return (
     <section id="builder-identity" className="glass scroll-mt-28 flex flex-col gap-5 rounded-2xl p-6">
       <div>
-        <h2 className="text-sm font-semibold text-white">1. Identity & Contact</h2>
+        <h2 className="text-sm font-semibold text-white">2. Identity & Contact</h2>
         <p className="mt-1 text-xs text-zinc-500">Used on your public card, your EPK and across the app.</p>
       </div>
 

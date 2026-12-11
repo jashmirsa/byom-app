@@ -208,9 +208,9 @@ export default function ProfileBuilder() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="flex flex-col gap-6">
+          <VisualsSection />
           <IdentitySection draft={identity} setDraft={setIdentity} />
           <LinksSection draft={identity} setDraft={setIdentity} />
-          <VisualsSection />
         </div>
 
         <div className="flex flex-col gap-4 xl:sticky xl:top-24 xl:self-start">

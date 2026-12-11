@@ -4,8 +4,8 @@ import { DEFAULT_LINKS, SOCIAL_LINK_FIELDS } from './brandKit'
 export const BUILDER_PATH = '/media/press-kit'
 
 export const BUILDER_SECTIONS = [
-  { id: 'identity', label: 'Identity & Contact' },
   { id: 'visuals', label: 'Visuals & Brand Assets' },
+  { id: 'identity', label: 'Identity & Contact' },
   { id: 'links', label: 'Social & Links' },
   { id: 'epk', label: 'EPK & Share' },
 ]
@@ -54,12 +54,12 @@ export function withPressKitFallback(draft, pressKit, role) {
 export function getSetupSteps(brandKit, pressKit) {
   const linkValues = SOCIAL_LINK_FIELDS.map((field) => brandKit.links?.[field.key])
   const steps = [
+    { id: 'visuals', label: 'Profile photo', done: isFilled(brandKit.profilePicture) },
     {
       id: 'identity',
       label: 'Basic info & username',
       done: isFilled(brandKit.displayName) && isFilled(brandKit.username),
     },
-    { id: 'visuals', label: 'Profile photo', done: isFilled(brandKit.profilePicture) },
     { id: 'links', label: 'Social links', done: linkValues.some(isFilled) },
     {
       id: 'epk',
