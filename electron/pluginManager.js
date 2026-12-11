@@ -62,7 +62,7 @@ const CONTENT_TYPES = {
 }
 
 // Plugin pages get no network access. They can only talk to the host page through postMessage.
-const PLUGIN_CSP = "default-src 'self' byom-plugin:; script-src 'self' byom-plugin:; style-src 'self' 'unsafe-inline' byom-plugin:; img-src 'self' data: blob: byom-plugin:; font-src 'self' byom-plugin:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'"
+const PLUGIN_CSP = "default-src 'self' byom-plugin:; script-src 'self' byom-plugin:; style-src 'self' 'unsafe-inline' byom-plugin:; img-src 'self' data: blob: byom-plugin:; font-src 'self' byom-plugin:; connect-src 'self' byom-plugin: byom-media:; media-src 'self' blob: byom-media:; frame-src 'none'; object-src 'none'; base-uri 'none'"
 
 function isSafeArchivePath(name) {
   if (!name || name.startsWith('/') || name.includes('\\') || name.includes('\0') || /^[a-zA-Z]:/.test(name)) return false

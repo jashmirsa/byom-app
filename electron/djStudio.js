@@ -86,6 +86,11 @@ function registerTrack(path, size) {
   return id
 }
 
+// Only ids issued by the registry resolve to a file path, so the media scheme never exposes arbitrary paths.
+export function resolveRegisteredTrackPath(id) {
+  return registry.get(id)?.path ?? null
+}
+
 // ---------- ID3 metadata ----------
 
 const syncsafe = (buf, offset) =>

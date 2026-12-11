@@ -150,7 +150,8 @@
                   <input type="text" id="new-playlist-input" placeholder="Playlist name" aria-label="New playlist name" />
                   <button type="button" id="new-playlist-save">Add</button>
                 </div>
-                <input type="file" id="folder-input" accept=".mp3,.wav,.aif,.aiff,.flac,.m4a,audio/*" multiple class="hidden" />
+                <input type="file" id="tracks-input" accept=".mp3,.wav,.aif,.aiff,.flac,.m4a,.ogg,audio/*" multiple class="hidden" />
+                <input type="file" id="folder-input" accept=".mp3,.wav,.aif,.aiff,.flac,.m4a,audio/*" webkitdirectory multiple class="hidden" />
               </div>
               <div class="sync-footer">
                 <button type="button" id="sync-manager-btn">SYNC MANAGER</button>
@@ -164,6 +165,7 @@
                 <span class="meta" id="table-count">0 tracks</span>
                 <div class="spacer"></div>
                 <button type="button" id="view-toggle-btn" title="Toggle list and grid view">LIST</button>
+                <button type="button" id="add-files-btn">+ Add Tracks</button>
                 <button type="button" id="add-tracks-btn">+ Add Music Folder</button>
               </div>
               <div class="table-wrap">

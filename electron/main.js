@@ -1,8 +1,8 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell, WebContentsView } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell, WebContentsView } from 'electron'
 import { spawn } from 'node:child_process'
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { allowPluginFrameSource, createPluginManager, PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES } from './pluginManager.js'
 import {
   configureDjStudio,
@@ -13,6 +13,7 @@ import {
   listUsbDrives,
   pickAndScanFolder,
   readTrack,
+  resolveRegisteredTrackPath,
   saveRender,
   startUsbWatch,
 } from './djStudio.js'
@@ -25,7 +26,12 @@ let mainWindow = null
 let pluginManager = null
 
 // Must run before app ready so the plugin scheme can be loaded by iframes.
-protocol.registerSchemesAsPrivileged([PLUGIN_SCHEME_PRIVILEGES])
+// byom-media streams registered DJ Studio audio files (stream + fetch) to the plugin iframe, with CORS for its opaque origin.
+const MEDIA_SCHEME = 'byom-media'
+protocol.registerSchemesAsPrivileged([
+  PLUGIN_SCHEME_PRIVILEGES,
+  { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } },
+])
 
 const PRODUCTION_HOST = 'byom.co.za'
 
@@ -485,6 +491,21 @@ function createWindow() {
 app.whenReady().then(() => {
   pluginManager = createPluginManager({ pluginsRoot: join(app.getPath('userData'), 'plugins') })
   protocol.handle(PLUGIN_SCHEME, (request) => pluginManager.handleRequest(request.url))
+  protocol.handle(MEDIA_SCHEME, async (request) => {
+    // Only byom-media://track/<registry id> is served. The id maps to a file the user already imported.
+    const url = new URL(request.url)
+    const id = url.pathname.replace(/^\/+/, '')
+    const path = url.hostname === 'track' ? resolveRegisteredTrackPath(id) : null
+    if (!path) return new Response('Not found', { status: 404 })
+    const headers = new Headers()
+    const range = request.headers.get('range')
+    if (range) headers.set('range', range)
+    const upstream = await net.fetch(pathToFileURL(path).toString(), { headers })
+    const response = new Response(upstream.body, { status: upstream.status, headers: upstream.headers })
+    response.headers.set('Access-Control-Allow-Origin', '*')
+    response.headers.set('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges')
+    return response
+  })
   configureMainWindowPluginFrames()
   configureDjStudio({
     getWindow: () => mainWindow,

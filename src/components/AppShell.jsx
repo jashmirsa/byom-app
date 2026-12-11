@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Download, Menu, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Shield, X } from 'lucide-react'
-import { Link, Outlet, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import ProfileMenu from './ProfileMenu'
 import { useAccount } from '../context/AccountContext'
 import { useAppConfig } from '../context/AppConfigContext'
@@ -44,6 +44,9 @@ export default function AppShell() {
   const { hideTopGlassBar } = useAppConfig()
   const { logout, isAdmin, activeWorkspace, switchWorkspace } = useAuth()
   const navigate = useNavigate()
+  // Desktop plugin routes (/plugins/<id>) render edge-to-edge so the plugin iframe can fill the viewport.
+  const { pathname } = useLocation()
+  const isPluginRoute = pathname.startsWith('/plugins/')
   const [collapsedPreference, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -237,8 +240,14 @@ export default function AppShell() {
           <TopBar onMenu={() => setMobileOpen(true)} />
         )}
 
-        <main className="mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-12">
-          <GlobalBackButtonSlot className={hideTopGlassBar ? 'md:pl-12 lg:pl-0' : ''} />
+        <main
+          className={
+            isPluginRoute
+              ? 'flex min-h-0 w-full min-w-0 flex-1 flex-col p-0'
+              : 'mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-12'
+          }
+        >
+          {!isPluginRoute && <GlobalBackButtonSlot className={hideTopGlassBar ? 'md:pl-12 lg:pl-0' : ''} />}
           <Outlet />
         </main>
 

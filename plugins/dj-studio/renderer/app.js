@@ -347,15 +347,16 @@
     const files = Array.from(fileList || []).filter((file) => AUDIO_FILE.test(file.name))
     if (!files.length) {
       toast('No supported audio files found (mp3, wav, aiff, flac, m4a)')
-      return
+      return []
     }
-    for (const file of files) {
+    const added = files.map((file) => {
       const rel = file.webkitRelativePath || ''
       const folder = rel.includes('/') ? rel.split('/')[0] : fallbackFolder
-      makeTrack(file, folder)
-    }
+      return makeTrack(file, folder)
+    })
     toast(`Added ${files.length} track${files.length === 1 ? '' : 's'} to the library`)
     renderAll()
+    return added
   }
 
   // ---------- library persistence (main process writes userData/dj-studio/library.json) ----------
@@ -501,6 +502,13 @@
 
   async function trackBytes(track) {
     if (track.file) return track.file.arrayBuffer()
+    // Desktop tracks stream through byom-media (CORS-enabled in main); IPC readTrack is the fallback.
+    try {
+      const response = await fetch(`byom-media://track/${encodeURIComponent(track.desktopId)}`)
+      if (response.ok) return response.arrayBuffer()
+    } catch {
+      // Media scheme unavailable; use the IPC path below.
+    }
     return callHost('readTrack', track.desktopId)
   }
 
@@ -1997,6 +2005,12 @@
       renderTable()
     })
     $('add-tracks-btn').addEventListener('click', addMusicFolder)
+    $('add-files-btn').addEventListener('click', () => $('tracks-input').click())
+    $('tracks-input').addEventListener('change', (event) => {
+      const added = importFiles(event.target.files, 'Imported')
+      if (added.length) loadTrack(added[0].id)
+      event.target.value = ''
+    })
     $('folder-input').addEventListener('change', (event) => {
       importFiles(event.target.files, 'Imported')
       event.target.value = ''
@@ -2048,6 +2062,7 @@
 
     $('new-playlist-row').style.display = 'none'
     const table = document.querySelector('.table-wrap')
+    const deck = document.querySelector('.deck')
     table.addEventListener('dragover', (event) => {
       if (event.dataTransfer.types.includes('Files')) event.preventDefault()
     })
@@ -2055,6 +2070,16 @@
       if (!event.dataTransfer.files.length) return
       event.preventDefault()
       importFiles(event.dataTransfer.files, 'Dropped')
+    })
+    // Dropping audio onto the deck imports it and loads the first dropped track into the deck.
+    deck.addEventListener('dragover', (event) => {
+      if (event.dataTransfer.types.includes('Files')) event.preventDefault()
+    })
+    deck.addEventListener('drop', (event) => {
+      if (!event.dataTransfer.files.length) return
+      event.preventDefault()
+      const added = importFiles(event.dataTransfer.files, 'Dropped')
+      if (added.length) loadTrack(added[0].id)
     })
     window.addEventListener('dragover', (event) => event.preventDefault())
     window.addEventListener('drop', (event) => event.preventDefault())

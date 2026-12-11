@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { useParams } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
 import PageHeader from '../../components/PageHeader'
 import { useBooking } from '../../context/BookingContext'
 import { useDesktopPlugins } from '../../context/DesktopPluginContext'
@@ -21,6 +22,7 @@ const DJ_STUDIO_METHODS = new Set([
 // Messages are accepted only from this iframe's contentWindow, and only an allowlisted set is forwarded to Electron.
 export default function PluginHost() {
   const { pluginId } = useParams()
+  const navigate = useNavigate()
   const { installed, syncing, isDesktop } = useDesktopPlugins()
   const { gigs } = useBooking()
   const plugin = installed.find((item) => item.slug === pluginId)
@@ -93,6 +95,34 @@ export default function PluginHost() {
         title={syncing ? 'Installing plugin' : 'Plugin not available'}
         description={syncing ? 'Downloading the latest version of this plugin.' : 'This plugin is not enabled or is not installed on this device.'}
       />
+    )
+  }
+
+  const fullBleed = plugin.slug === DJ_STUDIO_SLUG || plugin.manifest?.fullBleed === true
+
+  if (fullBleed) {
+    return (
+      <div className="flex min-h-0 w-full flex-1 flex-col md:h-[calc(100dvh-4.5rem)] h-[100dvh]">
+        <div className="flex h-8 shrink-0 items-center gap-2 border-b border-white/10 bg-[#0B0E14] px-3">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex h-6 items-center gap-1.5 rounded-md border border-white/10 px-2 text-[11px] text-zinc-300 transition hover:bg-white/[0.06] hover:text-white"
+          >
+            <ArrowLeft size={12} />
+            Back
+          </button>
+          <span className="text-[11px] tracking-wide text-zinc-500">{plugin.name}</span>
+        </div>
+        <iframe
+          ref={iframeRef}
+          title={plugin.name}
+          src={plugin.entryUrl}
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          className="block min-h-0 w-full flex-1 border-0 bg-[#0B0E14]"
+        />
+      </div>
     )
   }
 
