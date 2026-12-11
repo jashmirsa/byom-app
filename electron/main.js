@@ -1,14 +1,19 @@
-import { app, BrowserWindow, dialog, ipcMain, session, shell, WebContentsView } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell, WebContentsView } from 'electron'
 import { spawn } from 'node:child_process'
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { allowPluginFrameSource, createPluginManager, PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES } from './pluginManager.js'
 
 const electronDir = fileURLToPath(new URL('.', import.meta.url))
 let repositoryRoot
 let activeGitProcess = null
 let gitBusy = false
 let mainWindow = null
+let pluginManager = null
+
+// Must run before app ready so the plugin scheme can be loaded by iframes.
+protocol.registerSchemesAsPrivileged([PLUGIN_SCHEME_PRIVILEGES])
 
 const PRODUCTION_HOST = 'byom.co.za'
 
@@ -224,6 +229,19 @@ function sendSocialNavigation(view) {
 
 let socialHeadersConfigured = false
 
+// Desktop-only: lets the main window's pages embed byom-plugin: iframes. The web build and browsers are unaffected.
+function configureMainWindowPluginFrames() {
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    const responseHeaders = { ...details.responseHeaders }
+    for (const key of Object.keys(responseHeaders)) {
+      if (key.toLowerCase() === 'content-security-policy') {
+        responseHeaders[key] = responseHeaders[key].map(allowPluginFrameSource)
+      }
+    }
+    callback({ responseHeaders })
+  })
+}
+
 // Scoped to the social partition only, so the rest of the app keeps its own security headers.
 function configureSocialSession() {
   if (socialHeadersConfigured) return
@@ -311,6 +329,22 @@ ipcMain.on('social-view:hide', (event) => {
   if (isMainWindowSender(event) && socialView && !socialView.webContents.isDestroyed()) socialView.setVisible(false)
 })
 
+// Renderer-triggered plugin sync. Bundle downloads are checked against signed Supabase URLs, SHA-256 and manifest.
+ipcMain.handle('plugins:sync', async (event, entries) => {
+  if (!isMainWindowSender(event)) return { ok: false, error: 'Untrusted request.', installed: [], errors: [] }
+  try {
+    const result = await pluginManager.sync(entries)
+    return { ok: true, error: null, ...result }
+  } catch (error) {
+    return { ok: false, error: error.message, installed: await pluginManager.listInstalled(), errors: [] }
+  }
+})
+
+ipcMain.handle('plugins:list', async (event) => {
+  if (!isMainWindowSender(event)) return []
+  return pluginManager.listInstalled()
+})
+
 function createWindow() {
   const window = new BrowserWindow({
     width: 1440,
@@ -391,6 +425,9 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  pluginManager = createPluginManager({ pluginsRoot: join(app.getPath('userData'), 'plugins') })
+  protocol.handle(PLUGIN_SCHEME, (request) => pluginManager.handleRequest(request.url))
+  configureMainWindowPluginFrames()
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

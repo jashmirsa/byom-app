@@ -22,6 +22,7 @@ import { NavigationOrderProvider } from './context/NavigationOrderContext.jsx'
 import { AppConfigProvider } from './context/AppConfigContext.jsx'
 import { DjPluginProvider } from './context/DjPluginContext.jsx'
 import { DjEngineProvider } from './context/DjEngineContext.jsx'
+import { DesktopPluginProvider } from './context/DesktopPluginContext.jsx'
 import AppUpdateToast from './components/AppUpdateToast'
 
 function DesktopWindowChrome() {
@@ -50,8 +51,10 @@ createRoot(document.getElementById('root')).render(
                   <MediaProvider>
                     <NetworkingProvider>
                       <NotificationsProvider>
+                        <DesktopPluginProvider>
                         <App />
                         <AppUpdateToast />
+                        </DesktopPluginProvider>
                       </NotificationsProvider>
                     </NetworkingProvider>
                   </MediaProvider>

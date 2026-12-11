@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { ChevronDown, ChevronUp, GripVertical, Lock } from 'lucide-react'
+import { ChevronDown, ChevronUp, Box, GripVertical, Layers, Lock, Music, Package, Puzzle, Sparkles, Star, Wrench, Zap } from 'lucide-react'
 import { useAccount } from '../context/AccountContext'
 import { useAuth } from '../context/AuthContext'
+import { useDesktopPlugins } from '../context/DesktopPluginContext'
 import { useDjPlugin } from '../context/DjPluginContext'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
 import { useNotifications } from '../context/NotificationsContext'
@@ -221,7 +222,42 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
           )
         })}
       </ul>
+      {!isReordering && <PluginSidebarLinks />}
     </nav>
+  )
+}
+
+// Installed plugins are linked by slug. The manifest route is not used, so plugin data cannot point the app elsewhere.
+const PLUGIN_ICONS = { Puzzle, Music, Box, Sparkles, Star, Package, Layers, Zap, Wrench }
+
+function PluginSidebarLinks() {
+  const { installed } = useDesktopPlugins()
+  if (installed.length === 0) return null
+  const items = [...installed].sort((a, b) => (a.sidebar?.order ?? 0) - (b.sidebar?.order ?? 0))
+  return (
+    <div className="mt-4 border-t border-white/10 pt-3">
+      <p className="px-2 pb-1 text-[11px] font-medium tracking-[0.2em] text-zinc-500 uppercase">Plugins</p>
+      <ul className="space-y-0.5">
+        {items.map((plugin) => {
+          const Icon = PLUGIN_ICONS[plugin.sidebar?.icon] ?? Puzzle
+          return (
+            <li key={plugin.slug}>
+              <NavLink
+                to={`/plugins/${encodeURIComponent(plugin.slug)}`}
+                className={({ isActive }) =>
+                  `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm transition ${
+                    isActive ? 'bg-white/10 text-accent' : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+                  }`
+                }
+              >
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{plugin.sidebar?.label || plugin.name}</span>
+              </NavLink>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 

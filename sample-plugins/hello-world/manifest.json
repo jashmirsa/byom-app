@@ -1,0 +1,19 @@
+{
+  "id": "hello-world",
+  "name": "Hello World",
+  "version": "1.0.0",
+  "platform": "desktop-only",
+  "sidebar": {
+    "label": "Hello World",
+    "icon": "Sparkles",
+    "route": "/plugins/hello-world",
+    "order": 900
+  },
+  "entry": {
+    "renderer": "renderer/index.html"
+  },
+  "announcement": {
+    "title": "Hello World plugin is now available",
+    "body": "A sample desktop plugin is installed. Open Hello World in the sidebar to try it."
+  }
+}

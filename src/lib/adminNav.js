@@ -9,7 +9,7 @@ const DEFAULT_FOLDERS = [
   { id: 'admin-overview', label: 'Overview', hidden: false, pageIds: ['admin-home', 'command-center', 'admin-profile'] },
   { id: 'admin-people', label: 'User Management', hidden: false, pageIds: ['admin-users', 'admin-create'] },
   { id: 'admin-content', label: 'Content & Brand', hidden: false, pageIds: ['admin-studio', 'admin-brands', 'admin-broadcast', 'admin-homepage'] },
-  { id: 'admin-tools', label: 'Tools', hidden: false, pageIds: ['admin-menu', 'admin-rate-card', 'admin-social'] },
+  { id: 'admin-tools', label: 'Tools', hidden: false, pageIds: ['admin-menu', 'admin-plugins', 'admin-rate-card', 'admin-social'] },
 ]
 
 const BLOCK_TYPES = ['heading', 'card', 'metric', 'link']

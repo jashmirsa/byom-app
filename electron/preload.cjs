@@ -37,3 +37,11 @@ const byomSocial = Object.freeze({
 })
 
 contextBridge.exposeInMainWorld('byomSocial', byomSocial)
+
+// Only sync and list are exposed. Plugin code never reaches ipcRenderer or Node APIs.
+const byomPlugins = Object.freeze({
+  sync: (entries) => ipcRenderer.invoke('plugins:sync', entries),
+  list: () => ipcRenderer.invoke('plugins:list'),
+})
+
+contextBridge.exposeInMainWorld('byomPlugins', byomPlugins)

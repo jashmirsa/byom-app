@@ -48,6 +48,8 @@ import AppStudio from './pages/admin/AppStudio'
 import AdminHome from './pages/admin/AdminHome'
 import AdminProfile from './pages/admin/AdminProfile'
 import MenuManager from './pages/admin/MenuManager'
+import Plugins from './pages/admin/Plugins'
+import PluginHost from './pages/plugins/PluginHost'
 import HomepageStudio from './pages/admin/HomepageStudio'
 import SocialHub from './pages/social/SocialHub'
 import CustomPageView from './pages/custom/CustomPageView'
@@ -108,6 +110,7 @@ const PAGE_COMPONENTS = {
   'admin-home': AdminHome,
   'admin-profile': AdminProfile,
   'admin-menu': MenuManager,
+  'admin-plugins': Plugins,
   'admin-brands': VerifiedBrands,
   'admin-homepage': HomepageStudio,
   'command-center': CommandCenter,
@@ -136,6 +139,7 @@ export default function App() {
         }
       >
         <Route path="/admin/card" element={<Navigate to="/admin/profile" replace />} />
+        <Route path="/plugins/:pluginId" element={<PluginHost />} />
         <Route path="/account/my-card" element={<LegacyBuilderRedirect />} />
         <Route path="/account/brand-kit" element={<LegacyBuilderRedirect />} />
         {SECTIONS.flatMap((section) =>

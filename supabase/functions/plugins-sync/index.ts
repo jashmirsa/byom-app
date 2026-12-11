@@ -1,0 +1,83 @@
+// Desktop sync: returns every enabled plugin with a fresh signed download URL.
+// Deploy with: supabase functions deploy plugins-sync
+// GET /functions/v1/plugins-sync with the user's access token.
+// Runs as the caller, so RLS on public.plugins and the plugin-bundles storage policy decide what is visible.
+import { createClient } from 'npm:@supabase/supabase-js@2'
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+}
+
+const BUCKET = 'plugin-bundles'
+const SIGNED_URL_TTL_SECONDS = 300
+
+function json(body: unknown, status = 200) {
+  return withCors(new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  }))
+}
+
+// Applies CORS headers to every response, including unexpected failures.
+function withCors(response: Response) {
+  const headers = new Headers(response.headers)
+  for (const [key, value] of Object.entries(CORS_HEADERS)) headers.set(key, value)
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
+
+async function route(request: Request): Promise<Response> {
+  if (request.method === 'OPTIONS') return new Response('ok', { status: 200, headers: CORS_HEADERS })
+  if (request.method !== 'GET') return json({ ok: false, error: 'Method not allowed' }, 405)
+
+  const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
+  if (!token) return json({ ok: false, error: 'Missing authorization token' }, 401)
+
+  const userClient = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const { data: userData, error: authError } = await userClient.auth.getUser(token)
+  if (authError || !userData.user) return json({ ok: false, error: 'Invalid or expired session' }, 401)
+
+  const { data: rows, error: listError } = await userClient
+    .from('plugins')
+    .select('id, slug, name, version, bundle_url, sha256_hash, manifest_json')
+    .eq('is_enabled', true)
+    .order('slug')
+  if (listError) return json({ ok: false, error: 'Could not load plugins' }, 500)
+
+  const plugins = []
+  for (const row of rows ?? []) {
+    const { data: signed, error: signError } = await userClient.storage
+      .from(BUCKET)
+      .createSignedUrl(row.bundle_url, SIGNED_URL_TTL_SECONDS)
+    if (signError || !signed) {
+      console.error('signed url failed', { pluginId: row.id, error: signError?.message })
+      return json({ ok: false, error: `Could not sign the download URL for ${row.slug}` }, 500)
+    }
+    plugins.push({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      version: row.version,
+      sha256_hash: row.sha256_hash,
+      manifest: row.manifest_json,
+      download_url: signed.signedUrl,
+      expires_in: SIGNED_URL_TTL_SECONDS,
+    })
+  }
+
+  return json({ ok: true, plugins, fetched_at: new Date().toISOString() })
+}
+
+Deno.serve(async (request) => {
+  try {
+    return await route(request)
+  } catch (error) {
+    console.error('plugins-sync unhandled error', error)
+    return json({ ok: false, error: 'Unexpected server error' }, 500)
+  }
+})
+
