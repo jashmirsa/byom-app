@@ -1,0 +1,19 @@
+{
+  "id": "dj-studio",
+  "name": "BYOM DJ Studio",
+  "version": "1.0.0",
+  "platform": "desktop-only",
+  "sidebar": {
+    "label": "DJ Studio",
+    "icon": "waveform",
+    "route": "/plugins/dj-studio",
+    "order": 2
+  },
+  "entry": {
+    "renderer": "renderer/index.html"
+  },
+  "announcement": {
+    "title": "BYOM DJ Studio is now available",
+    "body": "Open DJ Studio in the sidebar to load tracks, analyse BPM and waveforms, and build quick DJ edits."
+  }
+}

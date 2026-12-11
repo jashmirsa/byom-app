@@ -38,10 +38,26 @@ const byomSocial = Object.freeze({
 
 contextBridge.exposeInMainWorld('byomSocial', byomSocial)
 
-// Only sync and list are exposed. Plugin code never reaches ipcRenderer or Node APIs.
+// Only the narrow methods below are exposed. Plugin code never reaches ipcRenderer or Node APIs.
 const byomPlugins = Object.freeze({
   sync: (entries) => ipcRenderer.invoke('plugins:sync', entries),
   list: () => ipcRenderer.invoke('plugins:list'),
+  djStudio: Object.freeze({
+    listUsbDrives: () => ipcRenderer.invoke('dj-studio:list-usb-drives'),
+    onUsbChanged: (callback) => {
+      if (typeof callback !== 'function') return () => {}
+      const listener = (_event, drives) => callback(drives)
+      ipcRenderer.on('dj-studio:usb-changed', listener)
+      return () => ipcRenderer.removeListener('dj-studio:usb-changed', listener)
+    },
+    pickAndScanFolder: () => ipcRenderer.invoke('dj-studio:pick-and-scan-folder'),
+    readTrack: (id) => ipcRenderer.invoke('dj-studio:read-track', id),
+    saveRender: (payload) => ipcRenderer.invoke('dj-studio:save-render', payload),
+    exportCopyTrack: (payload) => ipcRenderer.invoke('dj-studio:export-copy-track', payload),
+    exportWriteLibrary: (payload) => ipcRenderer.invoke('dj-studio:export-write-library', payload),
+    loadLibrary: () => ipcRenderer.invoke('dj-studio:load-library'),
+    saveLibrary: (payload) => ipcRenderer.invoke('dj-studio:save-library', payload),
+  }),
 })
 
 contextBridge.exposeInMainWorld('byomPlugins', byomPlugins)

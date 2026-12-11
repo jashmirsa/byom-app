@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { ChevronDown, ChevronUp, Box, GripVertical, Layers, Lock, Music, Package, Puzzle, Sparkles, Star, Wrench, Zap } from 'lucide-react'
+import { AudioWaveform, ChevronDown, ChevronUp, Box, GripVertical, Layers, Lock, Music, Package, Puzzle, Sparkles, Star, Wrench, Zap } from 'lucide-react'
 import { useAccount } from '../context/AccountContext'
 import { useAuth } from '../context/AuthContext'
 import { useDesktopPlugins } from '../context/DesktopPluginContext'
@@ -228,7 +228,7 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
 }
 
 // Installed plugins are linked by slug. The manifest route is not used, so plugin data cannot point the app elsewhere.
-const PLUGIN_ICONS = { Puzzle, Music, Box, Sparkles, Star, Package, Layers, Zap, Wrench }
+const PLUGIN_ICONS = { Puzzle, Music, Box, Sparkles, Star, Package, Layers, Zap, Wrench, waveform: AudioWaveform }
 
 function PluginSidebarLinks() {
   const { installed } = useDesktopPlugins()

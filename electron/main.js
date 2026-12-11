@@ -4,6 +4,18 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { allowPluginFrameSource, createPluginManager, PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES } from './pluginManager.js'
+import {
+  configureDjStudio,
+  exportCopyTrack,
+  exportWriteLibrary,
+  loadLibrary,
+  saveLibrary,
+  listUsbDrives,
+  pickAndScanFolder,
+  readTrack,
+  saveRender,
+  startUsbWatch,
+} from './djStudio.js'
 
 const electronDir = fileURLToPath(new URL('.', import.meta.url))
 let repositoryRoot
@@ -345,6 +357,52 @@ ipcMain.handle('plugins:list', async (event) => {
   return pluginManager.listInstalled()
 })
 
+// DJ Studio file, USB and export handlers. Every call is checked against the main window sender.
+// Errors are thrown so the renderer receives the real message.
+function guardDjStudio(event) {
+  if (!isMainWindowSender(event)) throw new Error('Untrusted request.')
+}
+
+ipcMain.handle('dj-studio:list-usb-drives', async (event) => {
+  guardDjStudio(event)
+  return listUsbDrives()
+})
+
+ipcMain.handle('dj-studio:pick-and-scan-folder', async (event) => {
+  guardDjStudio(event)
+  return pickAndScanFolder()
+})
+
+ipcMain.handle('dj-studio:read-track', async (event, id) => {
+  guardDjStudio(event)
+  return readTrack(id)
+})
+
+ipcMain.handle('dj-studio:save-render', async (event, payload) => {
+  guardDjStudio(event)
+  return saveRender(payload)
+})
+
+ipcMain.handle('dj-studio:export-copy-track', async (event, payload) => {
+  guardDjStudio(event)
+  return exportCopyTrack(payload)
+})
+
+ipcMain.handle('dj-studio:load-library', async (event) => {
+  guardDjStudio(event)
+  return loadLibrary()
+})
+
+ipcMain.handle('dj-studio:save-library', async (event, payload) => {
+  guardDjStudio(event)
+  return saveLibrary(payload)
+})
+
+ipcMain.handle('dj-studio:export-write-library', async (event, payload) => {
+  guardDjStudio(event)
+  return exportWriteLibrary(payload)
+})
+
 function createWindow() {
   const window = new BrowserWindow({
     width: 1440,
@@ -428,7 +486,13 @@ app.whenReady().then(() => {
   pluginManager = createPluginManager({ pluginsRoot: join(app.getPath('userData'), 'plugins') })
   protocol.handle(PLUGIN_SCHEME, (request) => pluginManager.handleRequest(request.url))
   configureMainWindowPluginFrames()
+  configureDjStudio({
+    getWindow: () => mainWindow,
+    getUserDataPath: () => app.getPath('userData'),
+    dialog,
+  })
   createWindow()
+  startUsbWatch()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

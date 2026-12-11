@@ -1,12 +1,86 @@
+import { useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import PageHeader from '../../components/PageHeader'
+import { useBooking } from '../../context/BookingContext'
 import { useDesktopPlugins } from '../../context/DesktopPluginContext'
 
+// Only these DJ Studio calls may be forwarded to the Electron bridge.
+const DJ_STUDIO_SLUG = 'dj-studio'
+const DJ_STUDIO_METHODS = new Set([
+  'listUsbDrives',
+  'pickAndScanFolder',
+  'readTrack',
+  'saveRender',
+  'exportCopyTrack',
+  'exportWriteLibrary',
+  'loadLibrary',
+  'saveLibrary',
+])
+
 // The plugin runs in an opaque-origin iframe (no allow-same-origin), so it cannot reach the app's session or the Electron bridge.
+// Messages are accepted only from this iframe's contentWindow, and only an allowlisted set is forwarded to Electron.
 export default function PluginHost() {
   const { pluginId } = useParams()
   const { installed, syncing, isDesktop } = useDesktopPlugins()
+  const { gigs } = useBooking()
   const plugin = installed.find((item) => item.slug === pluginId)
+  const iframeRef = useRef(null)
+  const gigsRef = useRef(gigs)
+
+  useEffect(() => {
+    gigsRef.current = gigs
+  }, [gigs])
+
+  useEffect(() => {
+    if (!isDesktop || !plugin) return undefined
+    const bridge = window.byomPlugins
+    const isPluginWindow = (source) => Boolean(iframeRef.current) && source === iframeRef.current.contentWindow
+    const reply = (message, transfer = []) => {
+      iframeRef.current?.contentWindow?.postMessage(message, '*', transfer)
+    }
+
+    const onMessage = async (event) => {
+      if (!isPluginWindow(event.source) || !event.data || typeof event.data !== 'object') return
+      const { data } = event
+
+      if (data.type === 'byom-plugin:request-gigs') {
+        reply({
+          type: 'byom:gigs',
+          gigs: gigsRef.current.map((gig) => ({
+            id: gig.id,
+            name: gig.eventName,
+            date: gig.date,
+            venue: gig.venue,
+          })),
+        })
+        return
+      }
+
+      if (plugin.slug !== DJ_STUDIO_SLUG || data.type !== 'byom-dj:invoke') return
+      const { requestId, method, args } = data
+      if (typeof requestId !== 'string' || !DJ_STUDIO_METHODS.has(method) || !bridge?.djStudio) {
+        reply({ type: 'byom-dj:result', requestId, ok: false, error: 'Unsupported request.' })
+        return
+      }
+      try {
+        const result = await bridge.djStudio[method](args)
+        const transfer = result instanceof ArrayBuffer ? [result] : []
+        reply({ type: 'byom-dj:result', requestId, ok: true, result }, transfer)
+      } catch (error) {
+        reply({ type: 'byom-dj:result', requestId, ok: false, error: String(error?.message || 'Request failed.') })
+      }
+    }
+
+    window.addEventListener('message', onMessage)
+    const unsubscribeUsb = plugin.slug === DJ_STUDIO_SLUG && bridge?.djStudio
+      ? bridge.djStudio.onUsbChanged((drives) => reply({ type: 'byom-dj:usb', drives }))
+      : () => {}
+
+    return () => {
+      window.removeEventListener('message', onMessage)
+      unsubscribeUsb()
+    }
+  }, [isDesktop, plugin])
 
   if (!isDesktop) {
     return <PageHeader eyebrow="Plugins" title="Desktop only" description="This plugin runs in the BYOM desktop app." />
@@ -26,6 +100,7 @@ export default function PluginHost() {
     <div className="flex h-full min-h-[70vh] flex-col">
       <PageHeader eyebrow="Plugin" title={plugin.name} description={`Version ${plugin.version}`} />
       <iframe
+        ref={iframeRef}
         title={plugin.name}
         src={plugin.entryUrl}
         sandbox="allow-scripts"

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BYOM DJ Studio</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="brand">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 4v16M14 7v10M18 10v4M22 12h0" /></svg>
+            <span>BYOM &bull; DJ STUDIO</span>
+          </div>
+          <span class="pill export">EXPORT MODE</span>
+          <div class="relative">
+            <button type="button" id="player-mode-btn" class="pill-btn">1 PLAYER &bull; EDIT <svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg></button>
+            <div id="player-mode-menu" class="menu hidden">
+              <div>1 PLAYER &bull; EDIT (active)</div>
+              <div style="color: var(--muted)">2 PLAYER (coming soon)</div>
+            </div>
+          </div>
+          <button type="button" id="link-btn">LINK</button>
+          <button type="button" id="rec-btn" class="pill rec"><span class="dot red"></span>REC</button>
+          <button type="button" id="sync-btn">SYNC</button>
+        </div>
+
+        <div class="search">
+          <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
+          <input type="text" id="search" placeholder="Search title, artist, genre, key" aria-label="Search tracks" />
+          <button type="button" id="tag-btn" class="tag-btn" title="Tag filter" aria-label="Tag filter">
+            <svg class="i" viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z" /><circle cx="7" cy="7" r="1.5" /></svg>
+          </button>
+          <select id="genre-filter" class="hidden" style="position:absolute; right:0; top:34px; width:160px; z-index:20"></select>
+        </div>
+
+        <div class="topbar-right">
+          <span id="usb-pill" class="pill usb-pill none"><span class="dot"></span><span id="usb-text">NO USB DETECTED</span></span>
+          <div class="relative">
+            <button type="button" id="settings-btn" aria-label="Settings" title="Settings">
+              <svg class="i" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></svg>
+            </button>
+            <div id="settings-menu" class="menu hidden" style="right:0; left:auto; top:34px">
+              <div><b>Audio engine</b></div>
+              <div id="engine-info" class="note">Starting...</div>
+              <div style="margin-top:6px"><b>Key notation</b></div>
+              <div class="note">Camelot (1A to 12B)</div>
+              <div style="margin-top:6px"><b>Library</b></div>
+              <div class="note">Session library, cleared on app restart</div>
+            </div>
+          </div>
+          <div class="clock mono"><span id="clock-time">--:--:--</span> &bull; BYOM Engine &bull; 44.1kHz</div>
+        </div>
+      </header>
+
+      <div class="main-shell" style="min-height:0; display:grid; grid-template-columns: 1fr; grid-template-rows: minmax(0,1fr)">
+        <div class="main">
+          <section class="deck" aria-label="Deck">
+            <div class="telemetry">
+              <div id="artwork" class="artwork">BYOM</div>
+              <div style="min-width:0">
+                <div id="track-title" class="track-title">No track loaded</div>
+                <div id="track-sub" class="track-sub">Load a track from the library (double-click or press Enter)</div>
+              </div>
+              <div class="readouts">
+                <div class="readout">
+                  <small>BPM</small>
+                  <input type="number" id="bpm-input" step="0.01" min="60" max="200" aria-label="BPM" />
+                </div>
+                <div class="readout">
+                  <small>KEY</small>
+                  <select id="key-select" aria-label="Key" style="width:92px"></select>
+                </div>
+                <div class="readout">
+                  <small>TRACK TIME</small>
+                  <strong id="time-readout" class="mono" style="cursor:pointer" title="Click to toggle remaining and elapsed">--:--.-- / --:--.--</strong>
+                </div>
+                <div class="readout">
+                  <small>PITCH</small>
+                  <strong id="pitch-readout" class="mono">+0.00%</strong>
+                </div>
+                <div class="readout">
+                  <small>QUANTIZE</small>
+                  <button type="button" id="quantize-btn" class="active" aria-pressed="true" style="height:24px; font-weight:700">Q</button>
+                </div>
+                <div class="readout">
+                  <small>MASTER</small>
+                  <button type="button" id="master-btn" class="active" aria-pressed="true" style="height:24px">ON</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="waves">
+              <canvas id="main-wave" class="main-wave" aria-label="Scrolling waveform"></canvas>
+            </div>
+
+            <div class="wave-toolbar">
+              <div class="group">
+                <span class="group-label">ZOOM</span>
+                <button type="button" id="zoom-out-btn" aria-label="Zoom out" title="Zoom out"><svg class="i" viewBox="0 0 24 24"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" /></svg></button>
+                <button type="button" id="zoom-in-btn" aria-label="Zoom in" title="Zoom in"><svg class="i" viewBox="0 0 24 24"><path d="M13 17l5-5-5-5M6 17l5-5-5-5" /></svg></button>
+              </div>
+              <div class="group">
+                <span class="group-label">BEATS</span>
+                <button type="button" id="beat-back-btn" aria-label="Beat jump back">&lt; 4</button>
+                <button type="button" id="beat-fwd-btn" aria-label="Beat jump forward">4 &gt;</button>
+              </div>
+              <div class="group">
+                <span class="group-label">GRID ADJUST</span>
+                <button type="button" id="grid-back-btn" title="Shift beatgrid 10 ms earlier">-10ms</button>
+                <button type="button" id="grid-fwd-btn" title="Shift beatgrid 10 ms later">+10ms</button>
+                <button type="button" id="grid-here-btn" title="Set the downbeat at the playhead">SET DOWNBEAT</button>
+              </div>
+              <div class="spacer"></div>
+              <span class="note mono" id="zoom-readout">12 s view</span>
+            </div>
+
+            <div class="transport">
+              <button type="button" id="cue-btn" class="cue-btn">CUE</button>
+              <button type="button" id="play-btn" class="play-btn" aria-label="Play or pause">PLAY / PAUSE</button>
+              <div class="group" style="height:auto; border-left:none">
+                <span class="group-label">MEMORY CUE</span>
+                <div class="pad-row" id="cue-pads"></div>
+              </div>
+              <div class="group">
+                <span class="group-label">LOOP</span>
+                <div id="loop-sizes" style="display:flex; gap:4px"></div>
+                <button type="button" id="loop-in-btn">LOOP IN</button>
+                <button type="button" id="loop-out-btn">LOOP OUT</button>
+              </div>
+              <div class="group">
+                <span class="group-label">PITCH</span>
+                <input type="range" id="pitch-slider" class="pitch-slider" min="-8" max="8" step="0.01" value="0" aria-label="Pitch" />
+              </div>
+            </div>
+
+            <div class="waves">
+              <canvas id="overview-wave" class="overview-wave" aria-label="Full track overview"></canvas>
+            </div>
+          </section>
+
+          <div class="workspace">
+            <aside class="pane" aria-label="Music library">
+              <div class="pane-head">BYOM Music Library</div>
+              <div class="pane-body">
+                <div class="tree" id="tree"></div>
+                <div class="mini-input" id="new-playlist-row" style="display:none">
+                  <input type="text" id="new-playlist-input" placeholder="Playlist name" aria-label="New playlist name" />
+                  <button type="button" id="new-playlist-save">Add</button>
+                </div>
+                <input type="file" id="folder-input" accept=".mp3,.wav,.aif,.aiff,.flac,.m4a,audio/*" multiple class="hidden" />
+              </div>
+              <div class="sync-footer">
+                <button type="button" id="sync-manager-btn">SYNC MANAGER</button>
+                <button type="button" id="export-btn" title="Copy the visible tracks to the connected USB drive">EXPORT TO PIONEER DJ / SERATO DJ</button>
+              </div>
+            </aside>
+
+            <section class="center" aria-label="Track table">
+              <div class="center-head">
+                <h2 id="table-title">Collection</h2>
+                <span class="meta" id="table-count">0 tracks</span>
+                <div class="spacer"></div>
+                <button type="button" id="view-toggle-btn" title="Toggle list and grid view">LIST</button>
+                <button type="button" id="add-tracks-btn">+ Add Music Folder</button>
+              </div>
+              <div class="table-wrap">
+                <table class="tracks">
+                  <thead>
+                    <tr>
+                      <th style="width:36px">#</th>
+                      <th style="width:40px">Preview</th>
+                      <th>Track Title</th>
+                      <th style="width:130px">Artist</th>
+                      <th style="width:72px">BPM</th>
+                      <th style="width:70px">Key</th>
+                      <th style="width:64px">Time</th>
+                      <th style="width:96px">Rating</th>
+                      <th style="width:92px">Genre</th>
+                      <th style="width:170px">DJ Edit Status</th>
+                      <th style="width:150px">Device Sync</th>
+                    </tr>
+                  </thead>
+                  <tbody id="track-rows"></tbody>
+                </table>
+                <div id="table-empty" class="empty">
+                  No tracks yet. Use <b>+ Add Music Folder</b> to scan audio files into your library, or drag a file here.
+                </div>
+              </div>
+            </section>
+
+            <aside class="pane" aria-label="Inspector">
+              <div class="tabs">
+                <button type="button" id="tab-edit" class="active">QUICK DJ EDIT</button>
+                <button type="button" id="tab-gig">GIG SUGGESTIONS</button>
+              </div>
+              <div class="pane-body" id="panel-edit">
+                <div class="inspector-section">
+                  <div class="field">
+                    <div class="field-head">TRIM INTRO <span id="trim-readout">00:00.00</span></div>
+                    <input type="range" id="trim-slider" min="0" max="60" step="0.05" value="0" aria-label="Trim intro" />
+                    <div class="note" id="trim-bars">Trim 0 bars</div>
+                  </div>
+                  <div class="field">
+                    <div class="field-head">EXTEND OUTRO <span id="extend-readout">+0 bars</span></div>
+                    <div class="segmented" id="extend-pills"></div>
+                  </div>
+                  <div class="field">
+                    <div class="field-head">LOOP SEED <span id="seed-readout">4 bars</span></div>
+                    <div class="segmented" id="seed-pills"></div>
+                  </div>
+                  <div class="field">
+                    <div class="field-head">FADE CURVE <span id="curve-readout">S-Curve</span></div>
+                    <div class="segmented" id="curve-pills"></div>
+                  </div>
+                  <div class="field">
+                    <div class="field-head">MODE</div>
+                    <div class="segmented" id="mode-pills"></div>
+                    <div class="note" id="mode-note"></div>
+                  </div>
+                  <button type="button" id="render-btn" class="primary-btn">RENDER &amp; SAVE TO LIBRARY</button>
+                  <div class="note" id="edit-status">Rendering writes a 24-bit WAV to the BYOM DJ Edits folder and adds it to My DJ Edits / Trims.</div>
+                </div>
+              </div>
+              <div class="pane-body hidden" id="panel-gig">
+                <div class="inspector-section" id="gig-list"></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <footer class="footer" id="footer">
+        <span>Connected Device: <b id="footer-device">None</b></span>
+        <span>Free Space: <b id="footer-space">n/a</b></span>
+        <span>Tracks Synced: <b id="footer-synced">0</b></span>
+        <span>DB Format: <b>PIONEER CDJ / SERATO DJ PRO</b></span>
+        <span style="margin-left:auto">BYOM DJ Studio v1.0</span>
+      </footer>
+    </div>
+    <script src="analysis.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
