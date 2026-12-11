@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { AudioWaveform, ChevronDown, ChevronUp, Box, Download, GripVertical, Layers, Lock, Music, Package, Puzzle, Sparkles, Star, Wrench, Zap } from 'lucide-react'
+import { AudioWaveform, ChevronDown, ChevronUp, Box, GripVertical, Layers, Lock, Music, Package, Puzzle, Sparkles, Star, Wrench, Zap } from 'lucide-react'
 import { useAccount } from '../context/AccountContext'
 import { useAuth } from '../context/AuthContext'
 import { useDesktopPlugins } from '../context/DesktopPluginContext'
@@ -130,8 +130,29 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
     <nav aria-label="Main navigation" className="px-3 py-4">
       {header}
       <ul className="space-y-1">
-        {filteredSections.map((section, index) => {
+        {filteredSections.map((section) => {
           const Icon = section.icon
+          if (section.link) {
+            return (
+              <li key={section.id}>
+                <NavLink
+                  to={section.pages[0].path}
+                  onClick={onNavigate}
+                  aria-label={collapsed ? section.label : undefined}
+                  title={collapsed ? section.label : undefined}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-white/[0.06] hover:text-white ${
+                      collapsed ? 'justify-center' : ''
+                    } ${isActive ? 'bg-white/[0.06] text-white' : 'text-zinc-400'}`
+                  }
+                >
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  {!collapsed && <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{section.label}</span>}
+                </NavLink>
+                <OwnedPluginLinks collapsed={collapsed} onNavigate={onNavigate} />
+              </li>
+            )
+          }
           const isActive = section.id === activeSectionId
           const isOpen = openSectionIds.includes(section.id) && !collapsed
           const pages = getVisiblePages(section, isDJ)
@@ -218,7 +239,6 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
                   })}
                 </ul>
               )}
-              {index === 0 && <PluginsFolder collapsed={collapsed} onNavigate={onNavigate} />}
             </li>
           )
         })}
@@ -258,56 +278,33 @@ function PluginLink({ to, icon, label, collapsed, onNavigate }) {
   )
 }
 
-// Top-level Plugins folder: fixed Install and My Plugins links, then only plugins the user owns and has installed.
-function PluginsFolder({ collapsed, onNavigate }) {
-  const { installed } = useDesktopPlugins()
-  const [open, setOpen] = useState(true)
-  const items = [...new Map(installed.map((plugin) => [plugin.slug, plugin])).values()].sort(
-    (a, b) => (a.sidebar?.order ?? 0) - (b.sidebar?.order ?? 0),
-  )
+// Unlocked plugins listed directly beneath the Plugin Hub item (no wrapping folder).
+function OwnedPluginLinks({ collapsed, onNavigate }) {
+  const { licenses } = useDesktopPlugins()
+  const items = useMemo(() => {
+    const bySlug = new Map()
+    licenses.forEach((row) => {
+      if (row?.license?.status === 'active' && row?.plugin) bySlug.set(row.plugin.slug, row.plugin)
+    })
+    return [...bySlug.values()].sort((a, b) => (a.manifest?.sidebar?.order ?? 0) - (b.manifest?.sidebar?.order ?? 0))
+  }, [licenses])
+
+  if (items.length === 0) return null
 
   return (
-    <div className="mt-3 border-t border-white/10 pt-3">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        aria-label={collapsed ? 'Plugins' : undefined}
-        title={collapsed ? 'Plugins' : undefined}
-        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-zinc-400 transition hover:bg-white/[0.06] hover:text-white ${
-          collapsed ? 'justify-center' : ''
-        }`}
-      >
-        <Puzzle className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-        {!collapsed && (
-          <>
-            <span className="min-w-0 flex-1 truncate text-[13px] font-medium">Plugins</span>
-            <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} strokeWidth={1.75} aria-hidden="true" />
-          </>
-        )}
-      </button>
-      {open && (
-        <ul className={`mt-1 space-y-0.5 ${collapsed ? '' : 'ml-[22px] border-l border-white/10 pl-3'}`}>
-          <li>
-            <PluginLink to="/plugins/install" icon={Download} label="Install New Plugin" collapsed={collapsed} onNavigate={onNavigate} />
-          </li>
-          <li>
-            <PluginLink to="/plugins/my-plugins" icon={Package} label="My Plugins" collapsed={collapsed} onNavigate={onNavigate} />
-          </li>
-          {items.map((plugin) => (
-            <li key={plugin.slug}>
-              <PluginLink
-                to={`/plugins/${encodeURIComponent(plugin.slug)}`}
-                icon={plugin.sidebar?.icon}
-                label={plugin.sidebar?.label || plugin.name}
-                collapsed={collapsed}
-                onNavigate={onNavigate}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <ul className={`mt-1 mb-2 space-y-0.5 ${collapsed ? '' : 'ml-[22px] border-l border-white/10 pl-3'}`}>
+      {items.map((plugin) => (
+        <li key={plugin.slug}>
+          <PluginLink
+            to={`/plugins/${encodeURIComponent(plugin.slug)}`}
+            icon={plugin.manifest?.sidebar?.icon || (plugin.slug === 'byo-dj' ? '/plugins/byo-dj/byo-dj-insignia.png' : undefined)}
+            label={plugin.manifest?.sidebar?.label || plugin.name}
+            collapsed={collapsed}
+            onNavigate={onNavigate}
+          />
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -376,7 +373,7 @@ function ReorderList({ sections, onMoveSection, onMovePage }) {
             />
           </div>
           <ul className="mt-1 space-y-0.5 pl-6">
-            {section.pages.map((page, pageIndex) => (
+            {(section.link ? [] : section.pages).map((page, pageIndex) => (
               <li
                 key={page.id}
                 draggable

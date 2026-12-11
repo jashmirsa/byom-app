@@ -48,6 +48,7 @@ async function route(request: Request): Promise<Response> {
     .from('plugins')
     .select('id, slug, name, version, bundle_url, sha256_hash, manifest_json, pricing_type')
     .eq('is_enabled', true)
+    .not('bundle_url', 'is', null)
     .order('slug')
   if (listError) return json({ ok: false, error: 'Could not load plugins' }, 500)
 

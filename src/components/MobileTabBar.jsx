@@ -113,6 +113,20 @@ export default function MobileTabBar({ isAdminWorkspace, isNativeApp, onReportBu
         {!isAdminWorkspace &&
           tabSections.map((section) => {
             const Icon = section.icon
+            if (section.link) {
+              return (
+                <NavLink key={section.id} to={section.pages[0].path} onClick={close} className={({ isActive }) => tabClass(isActive)}>
+                  {({ isActive }) => (
+                    <>
+                      <span className={`flex h-7 w-14 items-center justify-center rounded-full transition ${isActive ? 'bg-white/10' : ''}`}>
+                        <Icon className="h-5 w-5" strokeWidth={isActive ? 2 : 1.75} aria-hidden="true" />
+                      </span>
+                      {section.label}
+                    </>
+                  )}
+                </NavLink>
+              )
+            }
             const isActive = activeSectionId === section.id
             const isOpen = openSheet === section.id
             return (

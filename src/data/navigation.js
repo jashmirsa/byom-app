@@ -23,6 +23,7 @@
   MonitorPlay,
   Newspaper,
   Network,
+  Package,
   Puzzle,
   PenLine,
   Palette,
@@ -59,6 +60,17 @@ export const SECTIONS = [
       { id: 'card-snapshot', label: 'My Card Snapshot', icon: IdCard, path: '/overview/card-snapshot', description: 'Preview your public card and share it.', djOnly: true },
       { id: 'quick-actions', label: 'Quick Actions & Alerts', icon: Zap, path: '/overview/quick-actions', description: 'Common shortcuts and items needing attention.' },
       { id: 'important-links', label: 'Important Links', icon: Link2, path: '/overview/important-links', description: 'Your link vault for bookings, press and payments.' },
+    ],
+  },
+  // link: true renders the section as one top-level sidebar item that opens its page directly (no folder).
+  {
+    id: 'plugin-hub',
+    slug: 'plugin-hub',
+    label: 'Plugin Hub',
+    icon: Package,
+    link: true,
+    pages: [
+      { id: 'plugin-hub', label: 'Plugin Hub', icon: Package, path: '/plugins/hub', description: 'Browse, unlock and launch BYOM plugins.' },
     ],
   },
   {
@@ -293,7 +305,7 @@ export function getMenuSectionDefinitions(menuType = 'all') {
       .map((section) => ({ ...section, pages: section.pages.filter((page) => !page.influencerOnly) }))
   }
   if (menuType === 'influencer') {
-    const influencerOrder = ['overview', 'brand-deals', 'invoices-influencer', 'media', 'my-rider', 'networking', 'social', 'help', 'account', 'notifications']
+    const influencerOrder = ['overview', 'plugin-hub', 'brand-deals', 'invoices-influencer', 'media', 'my-rider', 'networking', 'social', 'help', 'account', 'notifications']
     const definitions = new Map(
       SECTIONS
         .filter((section) => !section.adminOnly && !section.djOnly)

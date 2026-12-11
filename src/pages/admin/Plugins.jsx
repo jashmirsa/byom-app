@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { KeyRound, Puzzle, Store, Trash2, Upload } from 'lucide-react'
+import { KeyRound, Plus, Puzzle, Store, Trash2, Upload } from 'lucide-react'
 import Modal from '../../components/Modal'
 import PageHeader from '../../components/PageHeader'
 import { useToast } from '../../context/ToastContext'
 import { BUTTON_GHOST, BUTTON_PRIMARY } from '../../lib/classes'
 import {
   PLUGIN_BUNDLE_EXTENSIONS,
+  createPluginCard,
   deletePlugin,
   fetchPlugins,
   fetchPurchaseRequests,
@@ -26,6 +27,7 @@ const TABS = [
 ]
 
 function storefrontLabel(plugin) {
+  if (plugin.release_status === 'coming_soon') return 'Coming soon'
   if (!plugin.is_published_public) return 'Not published'
   return plugin.pricing_type === 'paid' ? 'Published · Paid' : 'Published · Free'
 }
@@ -40,6 +42,7 @@ export default function Plugins() {
   const [pending, setPending] = useState(null)
   const [busy, setBusy] = useState(false)
   const [storefrontPlugin, setStorefrontPlugin] = useState(null)
+  const [newCard, setNewCard] = useState(null)
   const [keysPlugin, setKeysPlugin] = useState(null)
   const [tab, setTab] = useState('plugins')
   const [pendingRequests, setPendingRequests] = useState(0)
@@ -84,6 +87,21 @@ export default function Plugins() {
     } finally {
       setUploading(false)
       if (fileInput.current) fileInput.current.value = ''
+    }
+  }
+
+  const createCard = async (event) => {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      const created = await createPluginCard({ name: newCard.name.trim(), releaseStatus: newCard.releaseStatus })
+      setNewCard(null)
+      setStorefrontPlugin(created)
+      await load()
+    } catch (error) {
+      notify(error.message, 'error')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -160,6 +178,13 @@ export default function Plugins() {
 
       {tab === 'plugins' && (
         <>
+      <div className="mb-4 flex justify-end">
+        <button type="button" className={`${BUTTON_PRIMARY} inline-flex items-center gap-2`} onClick={() => setNewCard({ name: '', releaseStatus: 'coming_soon' })}>
+          <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          New Product Card
+        </button>
+      </div>
+
       <div
         onDragOver={(event) => {
           event.preventDefault()
@@ -300,6 +325,43 @@ export default function Plugins() {
       )}
 
       {keysPlugin && <PluginSerialKeysModal plugin={keysPlugin} onClose={() => setKeysPlugin(null)} />}
+
+      {newCard && (
+        <Modal title="New product card" onClose={() => !busy && setNewCard(null)} widthClass="max-w-md">
+          <form onSubmit={createCard} className="flex flex-col gap-5">
+            <label className="flex flex-col gap-1.5 text-xs tracking-wide text-zinc-500 uppercase">
+              Display name
+              <input
+                required
+                maxLength={80}
+                value={newCard.name}
+                onChange={(event) => setNewCard({ ...newCard, name: event.target.value })}
+                className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-white/40 focus:outline-none"
+                placeholder="e.g. Studio Pro"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-xs tracking-wide text-zinc-500 uppercase">
+              Release status
+              <select
+                value={newCard.releaseStatus}
+                onChange={(event) => setNewCard({ ...newCard, releaseStatus: event.target.value })}
+                className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white focus:border-white/40 focus:outline-none"
+              >
+                <option value="coming_soon">Coming soon</option>
+                <option value="available">Available now (upload a .byom-plugin later)</option>
+              </select>
+            </label>
+            <div className="flex justify-end gap-3">
+              <button type="button" className={BUTTON_GHOST} disabled={busy} onClick={() => setNewCard(null)}>
+                Cancel
+              </button>
+              <button type="submit" className={BUTTON_PRIMARY} disabled={busy}>
+                {busy ? 'Creating…' : 'Create card'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {pending && (
         <Modal title={pending.action === 'delete' ? 'Delete plugin' : pending.plugin.is_enabled ? 'Disable plugin' : 'Enable plugin'} onClose={() => !busy && setPending(null)} widthClass="max-w-md">

@@ -45,9 +45,8 @@ type PluginRow = {
   slug: string
   name: string
   version: string
-  bundle_url: string
-  sha256_hash: string
-  manifest_json: PluginManifest
+  bundle_url: string | null
+  sha256_hash: string | null
   is_enabled: boolean
 }
 
@@ -176,7 +175,7 @@ async function handleUpsert(request: Request, adminId: string) {
     return errorResponse('Could not save the plugin record', 500)
   }
 
-  if (existing && existing.bundle_url !== objectPath) {
+  if (existing && existing.bundle_url && existing.bundle_url !== objectPath) {
     const { error: cleanupError } = await serviceClient.storage.from(BUCKET).remove([existing.bundle_url])
     if (cleanupError) console.error('previous plugin bundle cleanup failed', { pluginId: row.id, error: cleanupError.message })
   }
@@ -286,6 +285,10 @@ async function handleToggle(request: Request, pluginId: string, adminId: string)
   if (current.is_enabled === enabled) {
     return json({ ok: true, plugin: current, changed: false, notified: 0, warnings: [] })
   }
+  // Coming Soon cards have no bundle, so there is nothing to install yet.
+  if (enabled && !current.bundle_url) {
+    return errorResponse('Upload a .byom-plugin bundle before enabling this plugin.', 400)
+  }
 
   const { data: updated, error: updateError } = await serviceClient
     .from('plugins')
@@ -336,10 +339,12 @@ async function handleDelete(pluginId: string, adminId: string) {
   if (deleteError) return errorResponse('Could not delete the plugin', 500)
 
   const warnings: string[] = []
-  const { error: storageError } = await serviceClient.storage.from(BUCKET).remove([current.bundle_url])
-  if (storageError) {
-    console.error('plugin bundle removal failed', { pluginId, error: storageError.message })
-    warnings.push('The plugin was deleted, but its bundle could not be removed from storage.')
+  if (current.bundle_url) {
+    const { error: storageError } = await serviceClient.storage.from(BUCKET).remove([current.bundle_url])
+    if (storageError) {
+      console.error('plugin bundle removal failed', { pluginId, error: storageError.message })
+      warnings.push('The plugin was deleted, but its bundle could not be removed from storage.')
+    }
   }
   if (current.is_enabled) {
     const warning = await broadcast(serviceClient, 'plugin:disabled', { plugin_id: current.id, slug: current.slug })

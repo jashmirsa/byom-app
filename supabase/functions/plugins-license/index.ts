@@ -17,7 +17,7 @@
 //   approve_eft_request    (admin) { request_id }             issues an available key, emails it via Resend, notifies the buyer
 //   reject_eft_request     (admin) { request_id }
 // Requires migrations 20261223000000_plugin_marketplace_licensing.sql and 20261224000000_plugin_eft_checkout.sql.
-// Optional secrets: RESEND_API_KEY (required for approval emails), PLUGIN_FROM_EMAIL (falls back to GUESTLIST_FROM_EMAIL),
+// Optional secrets: RESEND_API_KEY (required for approval emails), PLUGIN_FROM_EMAIL (defaults to BYOM Plugins <plugins@byom.co.za>),
 // PUBLIC_APP_URL (defaults to https://byom.co.za).
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
@@ -26,7 +26,6 @@ const PROOF_BUCKET = 'plugin-payment-proofs'
 const SIGNED_URL_TTL_SECONDS = 300
 const PROOF_URL_TTL_SECONDS = 900
 const RESEND_URL = 'https://api.resend.com/emails'
-const DEFAULT_SENDER = 'guestlist@byom.co.za'
 const DEFAULT_APP_URL = 'https://byom.co.za'
 const OFFICIAL_SENDER = 'B.Y.O.M'
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -49,8 +48,9 @@ type PluginRow = {
   slug: string
   name: string
   version: string
-  bundle_url: string
-  sha256_hash: string
+  // Coming Soon cards have no bundle yet.
+  bundle_url: string | null
+  sha256_hash: string | null
   manifest_json: Record<string, unknown>
   pricing_type: 'free' | 'paid'
   price_zar: number | null
@@ -245,6 +245,7 @@ function publicLicense(license: LicenseRow) {
 }
 
 async function signedDownload(client: SupabaseClient, plugin: PluginRow) {
+  if (!plugin.bundle_url || !plugin.sha256_hash) throw new Error(`${plugin.slug} has no bundle yet.`)
   const { data, error } = await client.storage.from(BUCKET).createSignedUrl(plugin.bundle_url, SIGNED_URL_TTL_SECONDS)
   if (error || !data) throw new Error(`Could not sign the download for ${plugin.slug}: ${error?.message ?? 'unknown error'}`)
   return { url: data.signedUrl, sha256_hash: plugin.sha256_hash, expires_in: SIGNED_URL_TTL_SECONDS }
@@ -355,7 +356,7 @@ async function handleRevokeKey(input: Input, _caller: Caller, service: SupabaseC
 
 async function handleClaimOrPurchase(input: Input, caller: Caller, service: SupabaseClient) {
   const plugin = await loadPluginFromInput(service, input)
-  if (!plugin || !plugin.is_published_public || !plugin.is_enabled) return errorResponse('This plugin is not available.', 404)
+  if (!plugin || !plugin.bundle_url || !plugin.is_published_public || !plugin.is_enabled) return errorResponse('This plugin is not available.', 404)
 
   const existing = await openLicenseFor(service, plugin.id, caller.userId)
   if (existing) return licenseResponse(service, plugin, existing)
@@ -445,13 +446,18 @@ async function insertNotification(service: SupabaseClient, row: Record<string, u
   if (error) console.error('notification insert failed', { error: errorMessage(error) })
 }
 
+// Plugin Hub deep link. The hub pre-fills the key and unlocks the plugin in one click.
+function unlockPath(pluginId: string, serialKey: string) {
+  return `/plugins/hub?unlock=${encodeURIComponent(pluginId)}&key=${encodeURIComponent(serialKey)}`
+}
+
 // Tells a user their serial key is ready. The key is shown in-app, so the notification is the same whether it came from approval or a claim.
 async function notifyLicenseIssued(service: SupabaseClient, userId: string, plugin: PluginRow, license: LicenseRow) {
   await insertNotification(service, {
     user_id: userId,
     category: 'system',
     title: `Your ${plugin.name} serial key is ready`,
-    body: `Serial key ${license.serial_key}. Activate it in Plugins > My Plugins to unlock ${plugin.name}.`,
+    body: `Serial key ${license.serial_key}. Unlock ${plugin.name} in Plugin Hub and it installs automatically in the desktop app.`,
     payload: {
       sender: OFFICIAL_SENDER,
       category: 'Plugins',
@@ -461,7 +467,7 @@ async function notifyLicenseIssued(service: SupabaseClient, userId: string, plug
       plugin_slug: plugin.slug,
       license_id: license.id,
       serial_key: license.serial_key,
-      route: '/plugins/my-plugins',
+      route: unlockPath(plugin.id, license.serial_key),
     },
   })
 }
@@ -519,7 +525,7 @@ async function handleMyLicenses(_input: Input, caller: Caller, service: Supabase
     const plugin = plugins.get(license.plugin_id)
     if (!plugin) continue
     if (claimedIds.has(license.id)) await notifyLicenseIssued(service, caller.userId, plugin, license)
-    const download = license.status === 'active' && plugin.is_enabled ? await signedDownload(service, plugin) : null
+    const download = license.status === 'active' && plugin.is_enabled && plugin.bundle_url ? await signedDownload(service, plugin) : null
     items.push({ license: publicLicense(license), plugin: publicPlugin(plugin), download })
   }
   return json({ ok: true, licenses: items })
@@ -555,7 +561,7 @@ function publicPurchase(row: PurchaseRow) {
 async function handleSubmitEftRequest(input: Input, caller: Caller | null, service: SupabaseClient) {
   if (typeof input.plugin_id !== 'string' || !UUID_PATTERN.test(input.plugin_id)) return errorResponse('plugin_id is required.', 400)
   const plugin = await loadPluginById(service, input.plugin_id)
-  if (!plugin || !plugin.is_published_public || !plugin.is_enabled) return errorResponse('This plugin is not available.', 404)
+  if (!plugin || !plugin.bundle_url || !plugin.is_published_public || !plugin.is_enabled) return errorResponse('This plugin is not available.', 404)
   if (plugin.pricing_type !== 'paid') return errorResponse('This plugin is free. Download it from the store instead.', 422)
 
   const buyerName = typeof input.buyer_name === 'string' ? input.buyer_name.trim() : ''
@@ -676,9 +682,9 @@ async function sendLicenseEmail(plugin: PluginRow, serialKey: string, buyerName:
   const apiKey = Deno.env.get('RESEND_API_KEY')
   if (!apiKey) return { ok: false as const, error: 'RESEND_API_KEY is not configured' }
 
-  const sender = Deno.env.get('PLUGIN_FROM_EMAIL') || Deno.env.get('GUESTLIST_FROM_EMAIL') || DEFAULT_SENDER
+  const fromEmail = Deno.env.get('PLUGIN_FROM_EMAIL') || 'BYOM Plugins <plugins@byom.co.za>'
   const appUrl = (Deno.env.get('PUBLIC_APP_URL') || DEFAULT_APP_URL).replace(/\/+$/, '')
-  const myPluginsUrl = `${appUrl}/plugins/my-plugins`
+  const unlockUrl = `${appUrl}${unlockPath(plugin.id, serialKey)}`
   const name = escapeHtml(plugin.name)
   const key = escapeHtml(serialKey)
   const greeting = escapeHtml(buyerName)
@@ -688,16 +694,12 @@ async function sendLicenseEmail(plugin: PluginRow, serialKey: string, buyerName:
 <html><body style="margin:0;padding:24px;background:#09090b;font-family:Arial,Helvetica,sans-serif;">
 <table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#18181b;border:1px solid rgba(255,255,255,0.1);border-radius:16px;">
 <tr><td style="padding:28px;color:#d4d4d8;line-height:1.6;">
-<p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#a1a1aa;">B.Y.O.M</p>
+<p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#a1a1aa;">B.Y.O.M Plugins</p>
 <h1 style="margin:0 0 16px;font-size:22px;color:#ffffff;">Your ${name} license is approved</h1>
 <p style="margin:0 0 14px;">Hi ${greeting}, thank you for your payment. Your serial key is:</p>
-<p style="margin:0 0 18px;font-family:'Courier New',monospace;font-size:20px;letter-spacing:2px;color:#ffffff;">${key}</p>
-<p style="margin:0 0 8px;">To activate it:</p>
-<ol style="margin:0 0 18px;padding-left:20px;">
-<li>Sign in to BYOM at <a href="${escapeHtml(myPluginsUrl)}" style="color:#6ee7b7;">${escapeHtml(myPluginsUrl)}</a> (use this email address).</li>
-<li>Open Plugins &gt; My Plugins, or Plugins &gt; Install New Plugin, and enter the key.</li>
-<li>Launch ${name} from the Plugins folder in the sidebar.</li>
-</ol>
+<p style="margin:0 0 22px;font-family:'Courier New',monospace;font-size:20px;letter-spacing:2px;color:#ffffff;">${key}</p>
+<p style="margin:0 0 22px;"><a href="${escapeHtml(unlockUrl)}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#ffffff;color:#09090b;font-weight:bold;text-decoration:none;">Unlock ${name} Now</a></p>
+<p style="margin:0 0 18px;">${name} installs automatically in your BYOM desktop app once it is unlocked. You can also enter the key manually under Plugins &gt; Plugin Hub.</p>
 <p style="margin:0;font-size:12px;color:#a1a1aa;">Keep this key private. It can be activated on one account.</p>
 </td></tr>
 </table>
@@ -707,10 +709,9 @@ async function sendLicenseEmail(plugin: PluginRow, serialKey: string, buyerName:
     '',
     `Hi ${buyerName}, thank you for your payment. Your serial key is: ${serialKey}`,
     '',
-    'To activate it:',
-    `1. Sign in to BYOM at ${myPluginsUrl} (use this email address).`,
-    '2. Open Plugins > My Plugins, or Plugins > Install New Plugin, and enter the key.',
-    `3. Launch ${plugin.name} from the Plugins folder in the sidebar.`,
+    `Unlock ${plugin.name} now: ${unlockUrl}`,
+    '',
+    `${plugin.name} installs automatically in your BYOM desktop app once it is unlocked. You can also enter the key under Plugins > Plugin Hub.`,
     '',
     'Keep this key private. It can be activated on one account.',
   ].join('\n')
@@ -718,7 +719,7 @@ async function sendLicenseEmail(plugin: PluginRow, serialKey: string, buyerName:
   const response = await fetch(RESEND_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `B.Y.O.M <${sender}>`, to: [to], subject: `Your ${plugin.name} serial key`, html, text }),
+    body: JSON.stringify({ from: fromEmail, to: [to], subject: `Your ${plugin.name} serial key`, html, text }),
   })
   if (!response.ok) {
     const result = await response.json().catch(() => ({}))

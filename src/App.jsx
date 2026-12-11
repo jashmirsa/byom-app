@@ -52,8 +52,7 @@ import AdminProfile from './pages/admin/AdminProfile'
 import MenuManager from './pages/admin/MenuManager'
 import Plugins from './pages/admin/Plugins'
 import PluginHost from './pages/plugins/PluginHost'
-import PluginInstall from './pages/plugins/PluginInstall'
-import PluginMyPlugins from './pages/plugins/PluginMyPlugins'
+import PluginHub from './pages/plugins/PluginHub'
 import HomepageStudio from './pages/admin/HomepageStudio'
 import SocialHub from './pages/social/SocialHub'
 import CustomPageView from './pages/custom/CustomPageView'
@@ -147,8 +146,9 @@ export default function App() {
         }
       >
         <Route path="/admin/card" element={<Navigate to="/admin/profile" replace />} />
-        <Route path="/plugins/install" element={<PluginInstall />} />
-        <Route path="/plugins/my-plugins" element={<PluginMyPlugins />} />
+        <Route path="/plugins/hub" element={<PluginHub />} />
+        <Route path="/plugins/install" element={<Navigate to="/plugins/hub" replace />} />
+        <Route path="/plugins/my-plugins" element={<Navigate to="/plugins/hub" replace />} />
         <Route path="/plugins/:pluginId" element={<PluginHost />} />
         <Route path="/account/my-card" element={<LegacyBuilderRedirect />} />
         <Route path="/account/brand-kit" element={<LegacyBuilderRedirect />} />

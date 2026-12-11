@@ -9,9 +9,9 @@ const MAX_BUNDLE_BYTES = 50 * 1024 * 1024
 const MAX_MANIFEST_BYTES = 64 * 1024
 
 const PLUGIN_COLUMNS =
-  'id, slug, name, version, sha256_hash, manifest_json, is_enabled, created_at, updated_at, tagline, description, features, logo_url, insignia_url, preview_image_url, pricing_type, price_zar, price_usd, is_published_public'
+  'id, slug, name, version, sha256_hash, manifest_json, is_enabled, created_at, updated_at, tagline, description, features, logo_url, insignia_url, preview_image_url, pricing_type, price_zar, price_usd, is_published_public, banner_image_url, logo_scale, banner_gradient_opacity, release_status, sort_order, show_in_hub'
 const STORE_COLUMNS =
-  'id, slug, name, version, tagline, description, features, logo_url, insignia_url, preview_image_url, pricing_type, price_zar, price_usd, platform'
+  'id, slug, name, version, tagline, description, features, logo_url, insignia_url, preview_image_url, pricing_type, price_zar, price_usd, platform, banner_image_url, logo_scale, banner_gradient_opacity, release_status, sort_order, show_in_hub, is_published_public'
 const PLUGIN_MEDIA_BUCKET = 'plugin-media'
 const PLUGIN_MEDIA_MAX_BYTES = 2 * 1024 * 1024
 const PLUGIN_MEDIA_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' }
@@ -143,6 +143,19 @@ export async function fetchStoreListings() {
 // Admin: saves storefront fields. The plugins RLS policy limits writes to admins.
 export async function updatePluginStorefront(pluginId, fields) {
   const { data, error } = await supabase.from('plugins').update(fields).eq('id', pluginId).select(PLUGIN_COLUMNS).single()
+  if (error) throw error
+  return data
+}
+
+// Admin: creates a product card without a bundle (for example a Coming Soon teaser). Available cards need a bundle upload first.
+export async function createPluginCard({ name, releaseStatus }) {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'plugin'
+  const slug = `${base}-${Math.random().toString(36).slice(2, 7)}`
+  const { data, error } = await supabase
+    .from('plugins')
+    .insert({ slug, name, version: '0.0.0', release_status: releaseStatus, is_enabled: false, show_in_hub: true })
+    .select(PLUGIN_COLUMNS)
+    .single()
   if (error) throw error
   return data
 }
