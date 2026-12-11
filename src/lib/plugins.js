@@ -16,6 +16,16 @@ const PLUGIN_MEDIA_BUCKET = 'plugin-media'
 const PLUGIN_MEDIA_MAX_BYTES = 2 * 1024 * 1024
 const PLUGIN_MEDIA_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' }
 
+// Refreshes the session and sends its access token explicitly, so a stale token never reaches the functions.
+// Signed-out visitors get no header and the anon key is used, which the guest actions accept.
+async function authOptions() {
+  const { data } = await supabase.auth.getSession()
+  if (!data.session) return {}
+  const { data: refreshed } = await supabase.auth.refreshSession().catch(() => ({ data: null }))
+  const token = refreshed?.session?.access_token ?? data.session.access_token
+  return { headers: { Authorization: `Bearer ${token}` } }
+}
+
 // supabase-js hides the function's JSON error behind error.context; surface the message the function returned.
 async function invokeError(error) {
   const body = await error?.context?.json?.().catch(() => null)
@@ -84,6 +94,7 @@ export async function uploadPluginBundle(file) {
   if (storageError) throw new Error(`Could not upload the bundle: ${storageError.message}`)
 
   const { data, error } = await supabase.functions.invoke('plugins-admin', {
+    ...(await authOptions()),
     body: { action: 'upsert', manifest, bundle_url: bundlePath, sha256_hash: sha256 },
   })
   if (error) throw await invokeError(error)
@@ -92,6 +103,7 @@ export async function uploadPluginBundle(file) {
 
 export async function setPluginEnabled(pluginId, enabled) {
   const { data, error } = await supabase.functions.invoke(`plugins-admin/plugins/${pluginId}/toggle`, {
+    ...(await authOptions()),
     method: 'PATCH',
     body: { enabled },
   })
@@ -100,7 +112,10 @@ export async function setPluginEnabled(pluginId, enabled) {
 }
 
 export async function deletePlugin(pluginId) {
-  const { data, error } = await supabase.functions.invoke(`plugins-admin/plugins/${pluginId}`, { method: 'DELETE' })
+  const { data, error } = await supabase.functions.invoke(`plugins-admin/plugins/${pluginId}`, {
+    ...(await authOptions()),
+    method: 'DELETE',
+  })
   if (error) throw await invokeError(error)
   return data
 }
@@ -144,10 +159,67 @@ export async function uploadPluginMedia(file, slug, kind) {
 
 // Licensing actions. The plugins-license function checks the caller's role itself.
 async function invokeLicense(body) {
-  const { data, error } = await supabase.functions.invoke('plugins-license', { body })
+  const { data, error } = await supabase.functions.invoke('plugins-license', { ...(await authOptions()), body })
   if (error) throw await invokeError(error)
   if (!data?.ok) throw new Error(data?.error || 'Plugin license request failed.')
   return data
+}
+
+// Guest checkout: no sign-in required. Proof is uploaded first with uploadPaymentProof and passed as proofPath.
+export function submitEftRequest({ pluginId, buyerName, buyerEmail, paymentReference, currency, proofPath }) {
+  return invokeLicense({
+    action: 'submit_eft_request',
+    plugin_id: pluginId,
+    buyer_name: buyerName,
+    buyer_email: buyerEmail,
+    payment_reference: paymentReference,
+    currency,
+    proof_path: proofPath || undefined,
+  }).then((data) => data.request)
+}
+
+export function fetchPurchaseRequests(status) {
+  return invokeLicense({ action: 'list_purchase_requests', status: status || undefined })
+}
+
+export function approveEftRequest(requestId) {
+  return invokeLicense({ action: 'approve_eft_request', request_id: requestId })
+}
+
+export function rejectEftRequest(requestId) {
+  return invokeLicense({ action: 'reject_eft_request', request_id: requestId })
+}
+
+// Bank details shown on the checkout modal. Anyone can read them; only admins can write.
+export async function fetchPaymentSettings() {
+  const { data, error } = await supabase.from('plugin_payment_settings').select('*').eq('id', 'default').maybeSingle()
+  if (error) throw error
+  return data ?? null
+}
+
+export async function savePaymentSettings(fields) {
+  const { data, error } = await supabase
+    .from('plugin_payment_settings')
+    .upsert({ ...fields, id: 'default', updated_at: new Date().toISOString() })
+    .select('*')
+    .single()
+  if (error) throw error
+  return data
+}
+
+const PROOF_BUCKET = 'plugin-payment-proofs'
+const PROOF_MAX_BYTES = 5 * 1024 * 1024
+const PROOF_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf']
+
+// Stores proof of payment under a random folder and returns the storage path for submitEftRequest.
+export async function uploadPaymentProof(file) {
+  if (!PROOF_TYPES.includes(file.type)) throw new Error('Upload a PNG, JPEG, WebP or PDF proof of payment.')
+  if (file.size > PROOF_MAX_BYTES) throw new Error('Proof of payment must be 5 MB or smaller.')
+  const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '-').slice(-100) || 'proof'
+  const path = `${crypto.randomUUID()}/${safeName}`
+  const { error } = await supabase.storage.from(PROOF_BUCKET).upload(path, file, { contentType: file.type, upsert: false })
+  if (error) throw new Error(`Could not upload the proof of payment: ${error.message}`)
+  return path
 }
 
 export function claimOrPurchasePlugin(pluginId, buyerEmail) {

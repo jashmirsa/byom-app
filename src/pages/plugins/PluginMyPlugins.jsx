@@ -3,8 +3,9 @@ import { Download, Package, Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../../components/PageHeader'
 import { useDesktopPlugins } from '../../context/DesktopPluginContext'
+import { useToast } from '../../context/ToastContext'
 import { BUTTON_GHOST, BUTTON_PRIMARY } from '../../lib/classes'
-import { fetchStoreListings, maskSerialKey } from '../../lib/plugins'
+import { activatePluginKey, fetchStoreListings, maskSerialKey } from '../../lib/plugins'
 
 const CARD = 'flex flex-col rounded-2xl border border-white/10 bg-white/[0.04] p-6 shadow-xl shadow-black/20 backdrop-blur-xl'
 const BYO_DJ_INSIGNIA = '/plugins/byo-dj/byo-dj-insignia.png'
@@ -28,9 +29,11 @@ function PluginArt({ slug, url, name }) {
 
 // Lists plugins the user has unlocked, plus the published catalog entries they still need to unlock.
 export default function PluginMyPlugins() {
-  const { licenses, ownedSlugs, installed, isDesktop, syncing, refresh } = useDesktopPlugins()
+  const { licenses, ownedSlugs, installed, isDesktop, syncing, refresh, refreshLicenses } = useDesktopPlugins()
+  const { notify } = useToast()
   const [catalog, setCatalog] = useState([])
   const [catalogError, setCatalogError] = useState('')
+  const [activatingKey, setActivatingKey] = useState('')
 
   useEffect(() => {
     fetchStoreListings()
@@ -42,11 +45,41 @@ export default function PluginMyPlugins() {
     () => licenses.filter((row) => row?.license?.status === 'active' && row?.plugin),
     [licenses],
   )
-  const installedSlugs = useMemo(() => new Set(installed.map((plugin) => plugin.slug)), [installed])
-  const locked = useMemo(
-    () => catalog.filter((listing) => !ownedSlugs.has(listing.slug)),
-    [catalog, ownedSlugs],
+  // Keys issued by an admin but not yet activated. The full key is shown so the user can activate it here.
+  const ready = useMemo(
+    () => licenses.filter((row) => row?.license?.status === 'available' && row?.license?.serial_key && row?.plugin),
+    [licenses],
   )
+  const awaitingApproval = useMemo(
+    () => licenses.filter((row) => row?.license?.status === 'pending' && row?.plugin),
+    [licenses],
+  )
+  const installedSlugs = useMemo(() => new Set(installed.map((plugin) => plugin.slug)), [installed])
+  const knownSlugs = useMemo(() => {
+    const slugs = new Set(ownedSlugs)
+    licenses.forEach((row) => {
+      if (row?.plugin) slugs.add(row.plugin.slug ?? row.plugin.id)
+    })
+    return slugs
+  }, [licenses, ownedSlugs])
+  const locked = useMemo(
+    () => catalog.filter((listing) => !knownSlugs.has(listing.slug)),
+    [catalog, knownSlugs],
+  )
+
+  const activate = async (serialKey, pluginId) => {
+    setActivatingKey(serialKey)
+    try {
+      const result = await activatePluginKey(serialKey, pluginId)
+      notify(`${result.plugin?.name ?? 'Plugin'} unlocked`)
+      await refreshLicenses()
+      if (isDesktop) await refresh()
+    } catch (error) {
+      notify(error.message || 'Activation failed.', 'error')
+    } finally {
+      setActivatingKey('')
+    }
+  }
 
   return (
     <div className="mx-auto w-full max-w-4xl">
@@ -101,6 +134,42 @@ export default function PluginMyPlugins() {
             </article>
           )
         })}
+
+        {ready.map(({ license, plugin }) => (
+          <article key={license.id} className={CARD}>
+            <div className="flex items-start justify-between gap-4">
+              <PluginArt slug={plugin.slug ?? plugin.id} url={plugin.insignia_url} name={plugin.name} />
+              <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[11px] tracking-[0.15em] text-amber-200 uppercase">
+                Ready to activate
+              </span>
+            </div>
+            <h2 className="mt-5 font-['Unbounded'] text-xl text-white">{plugin.name}</h2>
+            <p className="mt-4 font-mono text-sm tracking-wider text-zinc-200">{license.serial_key}</p>
+            <div className="mt-auto pt-6">
+              <button
+                type="button"
+                className={`${BUTTON_PRIMARY} w-full`}
+                disabled={activatingKey === license.serial_key}
+                onClick={() => activate(license.serial_key, plugin.id)}
+              >
+                {activatingKey === license.serial_key ? 'Activating…' : `Activate ${plugin.name}`}
+              </button>
+            </div>
+          </article>
+        ))}
+
+        {awaitingApproval.map(({ license, plugin }) => (
+          <article key={license.id} className={CARD}>
+            <div className="flex items-start justify-between gap-4">
+              <PluginArt slug={plugin.slug ?? plugin.id} url={plugin.insignia_url} name={plugin.name} />
+              <span className="rounded-full border border-white/10 px-3 py-1 text-[11px] tracking-[0.15em] text-zinc-400 uppercase">
+                Awaiting approval
+              </span>
+            </div>
+            <h2 className="mt-5 font-['Unbounded'] text-xl text-white">{plugin.name}</h2>
+            <p className="mt-2 text-sm text-zinc-400">Your EFT payment is being reviewed. Your serial key appears here once approved.</p>
+          </article>
+        ))}
 
         {locked.map((listing) => (
           <article key={listing.id} className={CARD}>

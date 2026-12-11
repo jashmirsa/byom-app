@@ -8,14 +8,22 @@ import {
   PLUGIN_BUNDLE_EXTENSIONS,
   deletePlugin,
   fetchPlugins,
+  fetchPurchaseRequests,
   isPluginBundleFile,
   setPluginEnabled,
   uploadPluginBundle,
 } from '../../lib/plugins'
+import PluginEftSettingsPanel from './PluginEftSettingsPanel'
+import PluginPurchaseRequestsPanel from './PluginPurchaseRequestsPanel'
 import PluginSerialKeysModal from './PluginSerialKeysModal'
 import PluginStorefrontModal from './PluginStorefrontModal'
 
 const PLATFORM_LABELS = { 'desktop-only': 'Desktop only', all: 'All platforms' }
+const TABS = [
+  { id: 'plugins', label: 'Plugins' },
+  { id: 'eft', label: 'EFT Bank Details' },
+  { id: 'requests', label: 'Purchase Requests' },
+]
 
 function storefrontLabel(plugin) {
   if (!plugin.is_published_public) return 'Not published'
@@ -33,7 +41,15 @@ export default function Plugins() {
   const [busy, setBusy] = useState(false)
   const [storefrontPlugin, setStorefrontPlugin] = useState(null)
   const [keysPlugin, setKeysPlugin] = useState(null)
+  const [tab, setTab] = useState('plugins')
+  const [pendingRequests, setPendingRequests] = useState(0)
   const fileInput = useRef(null)
+
+  useEffect(() => {
+    fetchPurchaseRequests()
+      .then((result) => setPendingRequests(result.pending_count ?? 0))
+      .catch(() => {})
+  }, [])
 
   const load = useCallback(async () => {
     try {
@@ -106,6 +122,44 @@ export default function Plugins() {
         description="Upload desktop plugins and enable them for every user. Enabling installs the plugin on desktop apps and sends the B.Y.O.M announcement."
       />
 
+      <nav role="tablist" aria-label="Plugin admin sections" className="mb-6 flex flex-wrap gap-2">
+        {TABS.map((item) => {
+          const active = tab === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(item.id)}
+              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm transition ${
+                active ? 'border-white/40 bg-white/10 text-white' : 'border-white/10 text-zinc-400 hover:text-white'
+              }`}
+            >
+              {item.label}
+              {item.id === 'requests' && pendingRequests > 0 && (
+                <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-xs font-medium text-amber-200">{pendingRequests}</span>
+              )}
+            </button>
+          )
+        })}
+      </nav>
+
+      {tab === 'eft' && (
+        <section className="glass rounded-2xl p-6">
+          <h2 className="mb-4 text-sm font-semibold text-white">EFT bank details</h2>
+          <PluginEftSettingsPanel />
+        </section>
+      )}
+
+      {tab === 'requests' && (
+        <section className="glass rounded-2xl p-6">
+          <PluginPurchaseRequestsPanel onPendingChange={setPendingRequests} />
+        </section>
+      )}
+
+      {tab === 'plugins' && (
+        <>
       <div
         onDragOver={(event) => {
           event.preventDefault()
@@ -284,6 +338,8 @@ export default function Plugins() {
             </div>
           </div>
         </Modal>
+      )}
+        </>
       )}
     </>
   )

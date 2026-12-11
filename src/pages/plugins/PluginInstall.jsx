@@ -20,7 +20,8 @@ const CARD = 'rounded-2xl border border-white/10 bg-white/[0.04] p-6 shadow-xl s
 export default function PluginInstall() {
   const navigate = useNavigate()
   const { notify } = useToast()
-  const { isDesktop, refresh, refreshLicenses } = useDesktopPlugins()
+  const { isDesktop, licenses, refresh, refreshLicenses } = useDesktopPlugins()
+  const readyKeys = licenses.filter((row) => row?.license?.status === 'available' && row?.license?.serial_key && row?.plugin)
   const [file, setFile] = useState(null)
   const [dragging, setDragging] = useState(false)
   const [serialKey, setSerialKey] = useState('')
@@ -139,6 +140,22 @@ export default function PluginInstall() {
         <section className={CARD}>
           <p className="text-xs tracking-[0.2em] text-zinc-500 uppercase">Step 2 · Serial key activation</p>
           <form onSubmit={activateAndInstall} className="mt-4 flex flex-col gap-4">
+            {readyKeys.length > 0 && (
+              <div className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.02] p-3">
+                <p className="text-xs tracking-[0.15em] text-zinc-500 uppercase">Ready to activate</p>
+                {readyKeys.map(({ license, plugin }) => (
+                  <button
+                    key={license.id}
+                    type="button"
+                    onClick={() => setSerialKey(formatSerialKeyInput(license.serial_key))}
+                    className="flex items-center justify-between gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-white/[0.06]"
+                  >
+                    <span className="text-sm text-zinc-200">{plugin.name}</span>
+                    <span className="font-mono text-xs tracking-wider text-zinc-400">{license.serial_key}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <label htmlFor="install-serial-key" className="flex items-center gap-2 text-sm text-zinc-300">
               <KeyRound className="h-4 w-4 text-zinc-400" strokeWidth={1.75} aria-hidden="true" />
               Serial key
