@@ -78,11 +78,11 @@ function isTrustedBundleUrl(rawUrl) {
   }
 }
 
-function validateEntry(entry) {
+function validateEntry(entry, { requireTrustedUrl = true } = {}) {
   if (typeof entry?.slug !== 'string' || !SLUG_PATTERN.test(entry.slug)) return 'Invalid plugin slug.'
   if (typeof entry.version !== 'string' || !VERSION_PATTERN.test(entry.version)) return `Invalid version for ${entry.slug}.`
   if (typeof entry.sha256_hash !== 'string' || !SHA256_PATTERN.test(entry.sha256_hash)) return `Invalid hash for ${entry.slug}.`
-  if (!isTrustedBundleUrl(entry.download_url)) return `Untrusted download URL for ${entry.slug}.`
+  if (requireTrustedUrl && !isTrustedBundleUrl(entry.download_url)) return `Untrusted download URL for ${entry.slug}.`
   return null
 }
 
@@ -162,7 +162,10 @@ export function createPluginManager({ pluginsRoot, fetchImpl = fetch }) {
   }
 
   async function installEntry(entry) {
-    const bytes = await downloadBundle(entry)
+    await installVerifiedBytes(entry, await downloadBundle(entry))
+  }
+
+  async function installVerifiedBytes(entry, bytes) {
     const { files, manifest, renderer } = extractArchive(bytes, entry)
 
     const slugRoot = join(pluginsRoot, entry.slug)
@@ -191,6 +194,22 @@ export function createPluginManager({ pluginsRoot, fetchImpl = fetch }) {
     if (previous && previous.version !== entry.version) {
       await rm(join(slugRoot, previous.version), { recursive: true, force: true })
     }
+  }
+
+  // Installs a bundle the user supplied directly (from the Install page). The bytes must match the expected SHA-256.
+  function installBundle({ entry, bytes }) {
+    return enqueue(async () => {
+      await ensureLoaded()
+      const problem = validateEntry({ ...entry, download_url: entry?.download_url ?? '' }, { requireTrustedUrl: false })
+      if (problem) throw new Error(problem)
+      const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+      if (data.length > MAX_BUNDLE_BYTES) throw new Error('Plugin bundle is larger than 50 MB.')
+      const digest = createHash('sha256').update(data).digest('hex')
+      if (digest !== entry.sha256_hash) throw new Error('Plugin bundle failed the SHA-256 check.')
+      await installVerifiedBytes(entry, data)
+      await saveRegistry()
+      return { installed: listInstalled() }
+    })
   }
 
   async function removeInstall(slug) {
@@ -283,6 +302,7 @@ export function createPluginManager({ pluginsRoot, fetchImpl = fetch }) {
 
   return {
     sync,
+    installBundle,
     listInstalled: () => enqueue(async () => {
       await ensureLoaded()
       return listInstalled()

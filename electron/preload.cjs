@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('byomSocial', byomSocial)
 const byomPlugins = Object.freeze({
   sync: (entries) => ipcRenderer.invoke('plugins:sync', entries),
   list: () => ipcRenderer.invoke('plugins:list'),
+  install: (payload) => ipcRenderer.invoke('plugins:install', payload),
   djStudio: Object.freeze({
     listUsbDrives: () => ipcRenderer.invoke('dj-studio:list-usb-drives'),
     onUsbChanged: (callback) => {

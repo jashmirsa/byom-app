@@ -329,6 +329,10 @@ async function handleDelete(pluginId: string, adminId: string) {
   if (!current) return errorResponse('Plugin not found', 404)
 
   const { error: deleteError } = await serviceClient.from('plugins').delete().eq('id', pluginId)
+  // 23503 is a foreign key violation: serial keys still reference this plugin.
+  if (deleteError?.code === '23503') {
+    return errorResponse('This plugin has serial keys or orders. Revoke them or disable the plugin instead of deleting it.', 409)
+  }
   if (deleteError) return errorResponse('Could not delete the plugin', 500)
 
   const warnings: string[] = []

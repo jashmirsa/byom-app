@@ -363,6 +363,26 @@ ipcMain.handle('plugins:list', async (event) => {
   return pluginManager.listInstalled()
 })
 
+// Installs a .byom-plugin the user activated from the Install page. Bytes are verified against the license SHA-256.
+ipcMain.handle('plugins:install', async (event, payload) => {
+  if (!isMainWindowSender(event)) return { ok: false, error: 'Untrusted request.', installed: [] }
+  try {
+    const bytes = payload?.bytes
+    if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) throw new Error('No plugin bundle was provided.')
+    const result = await pluginManager.installBundle({
+      entry: {
+        slug: payload?.entry?.slug,
+        version: payload?.entry?.version,
+        sha256_hash: payload?.entry?.sha256_hash,
+      },
+      bytes,
+    })
+    return { ok: true, error: null, ...result }
+  } catch (error) {
+    return { ok: false, error: error.message, installed: await pluginManager.listInstalled() }
+  }
+})
+
 // DJ Studio file, USB and export handlers. Every call is checked against the main window sender.
 // Errors are thrown so the renderer receives the real message.
 function guardDjStudio(event) {

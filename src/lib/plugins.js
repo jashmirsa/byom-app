@@ -8,7 +8,13 @@ const PLUGIN_BUCKET = 'plugin-bundles'
 const MAX_BUNDLE_BYTES = 50 * 1024 * 1024
 const MAX_MANIFEST_BYTES = 64 * 1024
 
-const PLUGIN_COLUMNS = 'id, slug, name, version, sha256_hash, manifest_json, is_enabled, created_at, updated_at'
+const PLUGIN_COLUMNS =
+  'id, slug, name, version, sha256_hash, manifest_json, is_enabled, created_at, updated_at, tagline, description, features, logo_url, insignia_url, preview_image_url, pricing_type, price_zar, price_usd, is_published_public'
+const STORE_COLUMNS =
+  'id, slug, name, version, tagline, description, features, logo_url, insignia_url, preview_image_url, pricing_type, price_zar, price_usd, platform'
+const PLUGIN_MEDIA_BUCKET = 'plugin-media'
+const PLUGIN_MEDIA_MAX_BYTES = 2 * 1024 * 1024
+const PLUGIN_MEDIA_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' }
 
 // supabase-js hides the function's JSON error behind error.context; surface the message the function returned.
 async function invokeError(error) {
@@ -16,7 +22,7 @@ async function invokeError(error) {
   return new Error(body?.error || error?.message || 'Plugin request failed.')
 }
 
-async function sha256Hex(buffer) {
+export async function sha256Hex(buffer) {
   const digest = await crypto.subtle.digest('SHA-256', buffer)
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
@@ -110,4 +116,89 @@ export async function fetchEnabledPluginsForSync() {
 export function isPluginBundleFile(file) {
   const name = file?.name?.toLowerCase() ?? ''
   return PLUGIN_BUNDLE_EXTENSIONS.some((extension) => name.endsWith(extension))
+}
+
+// Public storefront listings. Reads the plugin_store_listings view, which never exposes bundle paths.
+export async function fetchStoreListings() {
+  const { data, error } = await supabase.from('plugin_store_listings').select(STORE_COLUMNS).order('name')
+  if (error) throw error
+  return data ?? []
+}
+
+// Admin: saves storefront fields. The plugins RLS policy limits writes to admins.
+export async function updatePluginStorefront(pluginId, fields) {
+  const { data, error } = await supabase.from('plugins').update(fields).eq('id', pluginId).select(PLUGIN_COLUMNS).single()
+  if (error) throw error
+  return data
+}
+
+// Admin: uploads a logo, insignia or preview image to the public plugin-media bucket.
+export async function uploadPluginMedia(file, slug, kind) {
+  if (!PLUGIN_MEDIA_TYPES[file.type]) throw new Error('Use a PNG, JPEG, WebP or SVG image.')
+  if (file.size > PLUGIN_MEDIA_MAX_BYTES) throw new Error('Images must be 2 MB or smaller.')
+  const path = `${slug}/${kind}-${Date.now()}.${PLUGIN_MEDIA_TYPES[file.type]}`
+  const { error } = await supabase.storage.from(PLUGIN_MEDIA_BUCKET).upload(path, file, { contentType: file.type, upsert: false })
+  if (error) throw new Error(`Could not upload the image: ${error.message}`)
+  return supabase.storage.from(PLUGIN_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl
+}
+
+// Licensing actions. The plugins-license function checks the caller's role itself.
+async function invokeLicense(body) {
+  const { data, error } = await supabase.functions.invoke('plugins-license', { body })
+  if (error) throw await invokeError(error)
+  if (!data?.ok) throw new Error(data?.error || 'Plugin license request failed.')
+  return data
+}
+
+export function claimOrPurchasePlugin(pluginId, buyerEmail) {
+  return invokeLicense({ action: 'claim_or_purchase', plugin_id: pluginId, buyer_email: buyerEmail })
+}
+
+export function activatePluginKey(serialKey, pluginId) {
+  return invokeLicense({ action: 'activate_key', serial_key: serialKey, plugin_id: pluginId })
+}
+
+export function fetchMyPluginLicenses() {
+  return invokeLicense({ action: 'my_licenses' }).then((data) => data.licenses ?? [])
+}
+
+export function generatePluginKeys(pluginId, count) {
+  return invokeLicense({ action: 'generate_keys', plugin_id: pluginId, count }).then((data) => data.keys ?? [])
+}
+
+export function fetchPluginLicenses(pluginId) {
+  return invokeLicense({ action: 'list_licenses', plugin_id: pluginId }).then((data) => data.licenses ?? [])
+}
+
+export function confirmPluginOrder(licenseId) {
+  return invokeLicense({ action: 'confirm_order', license_id: licenseId })
+}
+
+export function revokePluginKey(licenseId) {
+  return invokeLicense({ action: 'revoke_key', license_id: licenseId })
+}
+
+const SERIAL_PREFIX = 'BYODJ'
+const SERIAL_GROUP_SIZE = 4
+const SERIAL_GROUP_COUNT = 4
+
+// Formats typed input as BYODJ-XXXX-XXXX-XXXX-XXXX. Partial prefixes are kept as typed so backspacing stays natural.
+export function formatSerialKeyInput(value) {
+  const cleaned = String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  if (!cleaned) return ''
+  if (cleaned.length <= SERIAL_PREFIX.length && SERIAL_PREFIX.startsWith(cleaned)) return cleaned
+  const body = cleaned.startsWith(SERIAL_PREFIX) ? cleaned.slice(SERIAL_PREFIX.length) : cleaned
+  const groupLength = SERIAL_GROUP_SIZE * SERIAL_GROUP_COUNT
+  const groups = body.slice(0, groupLength).match(new RegExp(`.{1,${SERIAL_GROUP_SIZE}}`, 'g')) ?? []
+  return [SERIAL_PREFIX, ...groups].join('-')
+}
+
+export function isCompleteSerialKey(value) {
+  return new RegExp(`^${SERIAL_PREFIX}(-[A-Z2-9]{${SERIAL_GROUP_SIZE}}){${SERIAL_GROUP_COUNT}}$`).test(String(value ?? ''))
+}
+
+// Shows only the last group of a key, e.g. BYODJ-••••-••••-7Q1W.
+export function maskSerialKey(serialKey) {
+  if (!serialKey) return ''
+  return `${SERIAL_PREFIX}-••••-••••-${String(serialKey).slice(-SERIAL_GROUP_SIZE)}`
 }

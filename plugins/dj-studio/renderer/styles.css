@@ -159,8 +159,10 @@ svg.i {
   white-space: nowrap;
 }
 
-.brand .i {
-  color: var(--cyan-bright);
+.brand-logo {
+  height: 22px;
+  width: auto;
+  display: block;
 }
 
 .pill {
@@ -303,6 +305,14 @@ svg.i {
   font-size: 12px;
   font-weight: 700;
   color: rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+}
+
+.artwork img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 6px;
 }
 
 .track-title {

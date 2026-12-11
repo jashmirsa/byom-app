@@ -4,9 +4,10 @@ import { useNavigate, useParams } from 'react-router-dom'
 import PageHeader from '../../components/PageHeader'
 import { useBooking } from '../../context/BookingContext'
 import { useDesktopPlugins } from '../../context/DesktopPluginContext'
+import PluginLockScreen from './PluginLockScreen'
 
 // Only these DJ Studio calls may be forwarded to the Electron bridge.
-const DJ_STUDIO_SLUG = 'dj-studio'
+const DJ_STUDIO_SLUG = 'byo-dj'
 const DJ_STUDIO_METHODS = new Set([
   'listUsbDrives',
   'pickAndScanFolder',
@@ -23,9 +24,10 @@ const DJ_STUDIO_METHODS = new Set([
 export default function PluginHost() {
   const { pluginId } = useParams()
   const navigate = useNavigate()
-  const { installed, syncing, isDesktop } = useDesktopPlugins()
+  const { installed, syncing, isDesktop, ownedSlugs, licensesLoaded } = useDesktopPlugins()
   const { gigs } = useBooking()
   const plugin = installed.find((item) => item.slug === pluginId)
+  const locked = pluginId === DJ_STUDIO_SLUG && licensesLoaded && !ownedSlugs.has(DJ_STUDIO_SLUG)
   const iframeRef = useRef(null)
   const gigsRef = useRef(gigs)
 
@@ -86,6 +88,10 @@ export default function PluginHost() {
 
   if (!isDesktop) {
     return <PageHeader eyebrow="Plugins" title="Desktop only" description="This plugin runs in the BYOM desktop app." />
+  }
+
+  if (locked) {
+    return <PluginLockScreen pluginId={DJ_STUDIO_SLUG} pluginName="BYO DJ" />
   }
 
   if (!plugin) {

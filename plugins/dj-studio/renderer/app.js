@@ -1529,7 +1529,9 @@
     const track = deck.track
     const artwork = $('artwork')
     if (!track) {
-      artwork.textContent = 'BYOM'
+      artwork.replaceChildren(el('img', null, null))
+      artwork.querySelector('img').src = 'assets/byo-dj-insignia.png'
+      artwork.querySelector('img').alt = ''
       artwork.style.background = 'var(--panel-raised)'
       $('track-title').textContent = 'No track loaded'
       $('track-sub').textContent = 'Load a track from the library (double-click it or press Enter)'

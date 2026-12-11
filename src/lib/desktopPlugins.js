@@ -19,3 +19,11 @@ export async function listDesktopPlugins() {
   if (!isDesktopPluginHost()) return []
   return window.byomPlugins.list()
 }
+
+// Installs a .byom-plugin the user activated. entry carries slug, version and the license sha256_hash.
+export async function installDesktopPlugin({ entry, bytes }) {
+  if (!isDesktopPluginHost()) throw new Error('Plugins can only be installed in the BYOM desktop app.')
+  const result = await window.byomPlugins.install({ entry, bytes })
+  if (!result?.ok) throw new Error(result?.error || 'Plugin install failed.')
+  return Array.isArray(result.installed) ? result.installed : []
+}

@@ -1,4 +1,4 @@
-// Packs the DJ Studio plugin into dist/dj-studio.byom-plugin (a zip with manifest.json at the root).
+// Packs the BYO DJ plugin into dist/byo-dj.byom-plugin (a zip with manifest.json at the root).
 // Only manifest.json and renderer/ are bundled. The Inter and Unbounded fonts are copied in from the
 // workspace node_modules so the sandboxed renderer can load them without network access.
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
@@ -9,7 +9,7 @@ import { zipSync } from 'fflate'
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..', '..')
 const outDir = join(here, 'dist')
-const outFile = join(outDir, 'dj-studio.byom-plugin')
+const outFile = join(outDir, 'byo-dj.byom-plugin')
 
 const FONT_SOURCES = {
   'renderer/fonts/inter.woff2': join(repoRoot, 'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'),

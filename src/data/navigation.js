@@ -43,7 +43,6 @@
   UserRoundCog,
   Video,
   Zap,
-  Music,
 } from 'lucide-react'
 
 // Each page''s `id` maps to a dedicated component in App.jsx; pages without one render a placeholder.
@@ -97,16 +96,6 @@ export const SECTIONS = [
       { id: 'guestlist-manage', label: 'Add Guestlist', icon: UserPlus, path: '/guestlist/manage', description: 'Add guests to a gig and generate branded passes.' },
       { id: 'guestlist-broadcast', label: 'Send Guestlist Broadcast', icon: Send, path: '/guestlist/broadcast', description: 'Design the guest email and send passes to your list.' },
       { id: 'guestlist-pass-style', label: 'Pass Style & Details', icon: Palette, path: '/guestlist/pass-style', description: 'Choose the pass finish and edit header and footer text.' },
-    ],
-  },
-  {
-    id: 'dj-prep',
-    slug: 'dj-prep',
-    label: 'BYOM DJ',
-    icon: Music,
-    djOnly: true,
-    pages: [
-      { id: 'dj-prep', label: 'Prepare for Gig', icon: Music, path: '/dj/prep', requiresPlugin: 'dj_prep_unlocked', description: 'Professional gig preparation studio with deck control, track curation and hot cue mapping.' },
     ],
   },
   {

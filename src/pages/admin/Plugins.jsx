@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Puzzle, Trash2, Upload } from 'lucide-react'
+import { KeyRound, Puzzle, Store, Trash2, Upload } from 'lucide-react'
 import Modal from '../../components/Modal'
 import PageHeader from '../../components/PageHeader'
 import { useToast } from '../../context/ToastContext'
@@ -12,8 +12,15 @@ import {
   setPluginEnabled,
   uploadPluginBundle,
 } from '../../lib/plugins'
+import PluginSerialKeysModal from './PluginSerialKeysModal'
+import PluginStorefrontModal from './PluginStorefrontModal'
 
 const PLATFORM_LABELS = { 'desktop-only': 'Desktop only', all: 'All platforms' }
+
+function storefrontLabel(plugin) {
+  if (!plugin.is_published_public) return 'Not published'
+  return plugin.pricing_type === 'paid' ? 'Published · Paid' : 'Published · Free'
+}
 
 export default function Plugins() {
   const { notify } = useToast()
@@ -24,6 +31,8 @@ export default function Plugins() {
   const [dragging, setDragging] = useState(false)
   const [pending, setPending] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [storefrontPlugin, setStorefrontPlugin] = useState(null)
+  const [keysPlugin, setKeysPlugin] = useState(null)
   const fileInput = useRef(null)
 
   const load = useCallback(async () => {
@@ -147,6 +156,7 @@ export default function Plugins() {
                   <th className="px-3 py-2 font-medium">Version</th>
                   <th className="px-3 py-2 font-medium">Platform</th>
                   <th className="px-3 py-2 font-medium">Status</th>
+                  <th className="px-3 py-2 font-medium">Storefront</th>
                   <th className="px-3 py-2 text-right font-medium">Actions</th>
                 </tr>
               </thead>
@@ -178,8 +188,17 @@ export default function Plugins() {
                           {plugin.is_enabled ? 'Enabled' : 'Disabled'}
                         </span>
                       </td>
+                      <td className="px-3 py-3 text-xs text-zinc-300">{storefrontLabel(plugin)}</td>
                       <td className="px-3 py-3">
                         <div className="flex items-center justify-end gap-3">
+                          <button type="button" className={`${BUTTON_GHOST} inline-flex items-center gap-1.5`} onClick={() => setStorefrontPlugin(plugin)}>
+                            <Store className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            Storefront
+                          </button>
+                          <button type="button" className={`${BUTTON_GHOST} inline-flex items-center gap-1.5`} onClick={() => setKeysPlugin(plugin)}>
+                            <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            Keys
+                          </button>
                           <button
                             type="button"
                             role="switch"
@@ -214,6 +233,19 @@ export default function Plugins() {
           </div>
         )}
       </section>
+
+      {storefrontPlugin && (
+        <PluginStorefrontModal
+          plugin={storefrontPlugin}
+          onClose={() => setStorefrontPlugin(null)}
+          onSaved={() => {
+            setStorefrontPlugin(null)
+            load()
+          }}
+        />
+      )}
+
+      {keysPlugin && <PluginSerialKeysModal plugin={keysPlugin} onClose={() => setKeysPlugin(null)} />}
 
       {pending && (
         <Modal title={pending.action === 'delete' ? 'Delete plugin' : pending.plugin.is_enabled ? 'Disable plugin' : 'Enable plugin'} onClose={() => !busy && setPending(null)} widthClass="max-w-md">

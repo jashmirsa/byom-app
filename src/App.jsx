@@ -52,6 +52,8 @@ import AdminProfile from './pages/admin/AdminProfile'
 import MenuManager from './pages/admin/MenuManager'
 import Plugins from './pages/admin/Plugins'
 import PluginHost from './pages/plugins/PluginHost'
+import PluginInstall from './pages/plugins/PluginInstall'
+import PluginMyPlugins from './pages/plugins/PluginMyPlugins'
 import HomepageStudio from './pages/admin/HomepageStudio'
 import SocialHub from './pages/social/SocialHub'
 import CustomPageView from './pages/custom/CustomPageView'
@@ -63,6 +65,7 @@ import LandingPage from './pages/LandingPage'
 import CommandCenter from './pages/CommandCenter'
 import CommandCenterGate from './components/CommandCenterGate'
 import DownloadApp from './pages/DownloadApp'
+import PluginStore from './pages/store/PluginStore'
 import { BUILDER_PATH } from './lib/profileBuilder'
 
 // Old My Card and Brand Kit URLs now open the builder. Query string and hash are kept, so ?section= still works.
@@ -128,6 +131,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/download" element={<DownloadApp />} />
+      <Route path="/plugins" element={<PluginStore />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<SignUp />} />
       <Route path="/reset-password" element={<ResetPassword />} />
@@ -143,6 +147,8 @@ export default function App() {
         }
       >
         <Route path="/admin/card" element={<Navigate to="/admin/profile" replace />} />
+        <Route path="/plugins/install" element={<PluginInstall />} />
+        <Route path="/plugins/my-plugins" element={<PluginMyPlugins />} />
         <Route path="/plugins/:pluginId" element={<PluginHost />} />
         <Route path="/account/my-card" element={<LegacyBuilderRedirect />} />
         <Route path="/account/brand-kit" element={<LegacyBuilderRedirect />} />

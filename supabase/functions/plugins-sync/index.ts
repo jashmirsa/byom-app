@@ -46,13 +46,22 @@ async function route(request: Request): Promise<Response> {
 
   const { data: rows, error: listError } = await userClient
     .from('plugins')
-    .select('id, slug, name, version, bundle_url, sha256_hash, manifest_json')
+    .select('id, slug, name, version, bundle_url, sha256_hash, manifest_json, pricing_type')
     .eq('is_enabled', true)
     .order('slug')
   if (listError) return json({ ok: false, error: 'Could not load plugins' }, 500)
 
+  // Paid plugins are only synced for callers holding an active license (plugin_licenses owner read policy).
+  const { data: licenses, error: licenseError } = await userClient
+    .from('plugin_licenses')
+    .select('plugin_id')
+    .eq('owner_user_id', userData.user.id)
+    .eq('status', 'active')
+  if (licenseError) return json({ ok: false, error: 'Could not load licenses' }, 500)
+  const licensedIds = new Set((licenses ?? []).map((license) => license.plugin_id))
+
   const plugins = []
-  for (const row of rows ?? []) {
+  for (const row of (rows ?? []).filter((plugin) => plugin.pricing_type !== 'paid' || licensedIds.has(plugin.id))) {
     const { data: signed, error: signError } = await userClient.storage
       .from(BUCKET)
       .createSignedUrl(row.bundle_url, SIGNED_URL_TTL_SECONDS)

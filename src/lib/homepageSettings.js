@@ -26,7 +26,7 @@ const STEP = (label, title) => ({ label, title, text: '' })
 const CARD = (title, text, eyebrow = '', linkText = '', linkHref = '') => ({ eyebrow, title, text, linkText, linkHref, previewImageUrl: '' })
 
 export const DEFAULT_HEADER_CONFIG = {
-  navLinks: [LINK('Features', '#features'), LINK('Talent Card', '#talent-card'), LINK('How It Works', '#how-it-works')],
+  navLinks: [LINK('Features', '#features'), LINK('Talent Card', '#talent-card'), LINK('How It Works', '#how-it-works'), LINK('Plugins', '/plugins')],
   ctaButtons: [
     { label: 'Get the App', href: '/download', style: 'outline' },
     { label: 'Sign In', href: 'auth:signin', style: 'text' },

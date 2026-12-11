@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { AudioWaveform, ChevronDown, ChevronUp, Box, GripVertical, Layers, Lock, Music, Package, Puzzle, Sparkles, Star, Wrench, Zap } from 'lucide-react'
+import { AudioWaveform, ChevronDown, ChevronUp, Box, Download, GripVertical, Layers, Lock, Music, Package, Puzzle, Sparkles, Star, Wrench, Zap } from 'lucide-react'
 import { useAccount } from '../context/AccountContext'
 import { useAuth } from '../context/AuthContext'
 import { useDesktopPlugins } from '../context/DesktopPluginContext'
@@ -218,7 +218,7 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
                   })}
                 </ul>
               )}
-              {index === 0 && <PluginSidebarLinks />}
+              {index === 0 && <PluginsFolder collapsed={collapsed} onNavigate={onNavigate} />}
             </li>
           )
         })}
@@ -230,35 +230,83 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
 // Installed plugins are linked by slug. The manifest route is not used, so plugin data cannot point the app elsewhere.
 const PLUGIN_ICONS = { Puzzle, Music, Box, Sparkles, Star, Package, Layers, Zap, Wrench, waveform: AudioWaveform }
 
-function PluginSidebarLinks() {
+function PluginIcon({ icon }) {
+  // Image icons are public asset paths such as /plugins/byo-dj/byo-dj-insignia.png.
+  if (typeof icon === 'string' && icon.startsWith('/')) {
+    return <img src={icon} alt="" className="h-4 w-4 shrink-0 object-contain" />
+  }
+  const Icon = PLUGIN_ICONS[icon] ?? Puzzle
+  return <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+}
+
+function PluginLink({ to, icon, label, collapsed, onNavigate }) {
+  return (
+    <NavLink
+      to={to}
+      onClick={onNavigate}
+      aria-label={collapsed ? label : undefined}
+      title={collapsed ? label : undefined}
+      className={({ isActive }) =>
+        `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm transition ${
+          isActive ? 'bg-white/10 text-accent' : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+        } ${collapsed ? 'justify-center' : ''}`
+      }
+    >
+      <PluginIcon icon={icon} />
+      {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
+    </NavLink>
+  )
+}
+
+// Top-level Plugins folder: fixed Install and My Plugins links, then only plugins the user owns and has installed.
+function PluginsFolder({ collapsed, onNavigate }) {
   const { installed } = useDesktopPlugins()
-  if (installed.length === 0) return null
-  const items = [...new Map(installed.map((plugin) => [plugin.id ?? plugin.slug, plugin])).values()].sort(
+  const [open, setOpen] = useState(true)
+  const items = [...new Map(installed.map((plugin) => [plugin.slug, plugin])).values()].sort(
     (a, b) => (a.sidebar?.order ?? 0) - (b.sidebar?.order ?? 0),
   )
+
   return (
-    <div className="mt-4 border-t border-white/10 pt-3">
-      <p className="px-2 pb-1 text-[11px] font-medium tracking-[0.2em] text-zinc-500 uppercase">Plugins</p>
-      <ul className="space-y-0.5">
-        {items.map((plugin) => {
-          const Icon = PLUGIN_ICONS[plugin.sidebar?.icon] ?? Puzzle
-          return (
+    <div className="mt-3 border-t border-white/10 pt-3">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-label={collapsed ? 'Plugins' : undefined}
+        title={collapsed ? 'Plugins' : undefined}
+        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-zinc-400 transition hover:bg-white/[0.06] hover:text-white ${
+          collapsed ? 'justify-center' : ''
+        }`}
+      >
+        <Puzzle className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        {!collapsed && (
+          <>
+            <span className="min-w-0 flex-1 truncate text-[13px] font-medium">Plugins</span>
+            <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} strokeWidth={1.75} aria-hidden="true" />
+          </>
+        )}
+      </button>
+      {open && (
+        <ul className={`mt-1 space-y-0.5 ${collapsed ? '' : 'ml-[22px] border-l border-white/10 pl-3'}`}>
+          <li>
+            <PluginLink to="/plugins/install" icon={Download} label="Install New Plugin" collapsed={collapsed} onNavigate={onNavigate} />
+          </li>
+          <li>
+            <PluginLink to="/plugins/my-plugins" icon={Package} label="My Plugins" collapsed={collapsed} onNavigate={onNavigate} />
+          </li>
+          {items.map((plugin) => (
             <li key={plugin.slug}>
-              <NavLink
+              <PluginLink
                 to={`/plugins/${encodeURIComponent(plugin.slug)}`}
-                className={({ isActive }) =>
-                  `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm transition ${
-                    isActive ? 'bg-white/10 text-accent' : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
-                  }`
-                }
-              >
-                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{plugin.sidebar?.label || plugin.name}</span>
-              </NavLink>
+                icon={plugin.sidebar?.icon}
+                label={plugin.sidebar?.label || plugin.name}
+                collapsed={collapsed}
+                onNavigate={onNavigate}
+              />
             </li>
-          )
-        })}
-      </ul>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
