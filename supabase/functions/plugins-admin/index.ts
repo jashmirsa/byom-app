@@ -51,6 +51,13 @@ type PluginRow = {
   is_enabled: boolean
 }
 
+// supabase-js errors are plain objects with a message, not Error instances, so read the message explicitly.
+function errorMessage(error: unknown) {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'object' && error !== null && 'message' in error) return String((error as { message: unknown }).message)
+  return ''
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -296,8 +303,9 @@ async function handleToggle(request: Request, pluginId: string, adminId: string)
     try {
       notified = await notifyUsersOfPlugin(serviceClient, plugin)
     } catch (error) {
-      console.error('plugin notification failed', { pluginId, error })
-      warnings.push('The plugin is enabled, but notifications could not be delivered.')
+      const reason = errorMessage(error)
+      console.error('plugin notification failed', { pluginId, reason })
+      warnings.push(`The plugin is enabled, but notifications could not be delivered${reason ? `: ${reason}` : '.'}`)
     }
     const warning = await broadcast(serviceClient, 'plugin:enabled', enabledEventPayload(plugin))
     if (warning) warnings.push(warning)

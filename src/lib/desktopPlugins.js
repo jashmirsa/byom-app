@@ -5,10 +5,14 @@ export function isDesktopPluginHost() {
 }
 
 // Fetches enabled plugins with fresh signed URLs and hands them to the Electron main process to install.
+// Resolves to the installed plugin list; the main process returns { ok, error, installed, errors }.
 export async function syncDesktopPlugins() {
   if (!isDesktopPluginHost()) return []
   const plugins = await fetchEnabledPluginsForSync()
-  return window.byomPlugins.sync(plugins)
+  const result = await window.byomPlugins.sync(plugins)
+  if (!result?.ok) throw new Error(result?.error || 'Desktop plugin sync failed.')
+  if (result.errors?.length) console.error('Desktop plugin install errors', result.errors)
+  return Array.isArray(result.installed) ? result.installed : []
 }
 
 export async function listDesktopPlugins() {

@@ -29,6 +29,8 @@ export function DesktopPluginProvider({ children }) {
 
   useEffect(() => {
     if (!isDesktop || !userId) return undefined
+    // Show what is already installed on this device while the server sync runs.
+    listDesktopPlugins().then((cached) => setInstalled(Array.isArray(cached) ? cached : [])).catch(() => {})
     refresh()
 
     const channel = supabase
