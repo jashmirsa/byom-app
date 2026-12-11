@@ -169,6 +169,53 @@ export async function fetchRiders(userId) {
   return (data ?? []).map(fromRiderRow)
 }
 
+export async function fetchRiderById(riderId) {
+  const { data, error } = await supabase.from('riders').select('*').eq('id', riderId).maybeSingle()
+  if (error) throw new Error(errorMessage(error))
+  return data ? fromRiderRow(data) : null
+}
+
+// Props for RiderCard, built from a saved rider and the user's brand kit and app accent.
+export function riderCardProps(rider, brandKit, appAccent) {
+  const style = resolveRiderStyle(rider.styleConfig)
+  return {
+    rider: {
+      ...rider,
+      hospitalityItems: normaliseRiderItems(rider.hospitalityItems),
+      technicalItems: normaliseRiderItems(rider.technicalItems),
+    },
+    brand: brandKit,
+    logoSrc: style.logoOverride || brandKit.logo || '',
+    accent: resolveAccent(style, appAccent),
+    preset: resolveRiderPreset(style.preset),
+    style,
+  }
+}
+
+// Returns a Map of gig id to its most recently updated linked rider.
+export async function fetchLinkedRidersByGig(userId) {
+  const { data, error } = await supabase
+    .from('riders')
+    .select('id, gig_id, title, include_hospitality, include_technical, updated_at')
+    .eq('user_id', userId)
+    .not('gig_id', 'is', null)
+    .order('updated_at', { ascending: false })
+  if (error) throw new Error(errorMessage(error))
+  const byGig = new Map()
+  for (const row of data ?? []) {
+    if (!byGig.has(row.gig_id)) {
+      byGig.set(row.gig_id, {
+        id: row.id,
+        title: row.title,
+        includeHospitality: row.include_hospitality,
+        includeTechnical: row.include_technical,
+        updatedAt: row.updated_at,
+      })
+    }
+  }
+  return byGig
+}
+
 // Uploads a new logo override to the user's media bucket. Already-hosted URLs pass through unchanged.
 export async function resolveRiderLogo(userId, value) {
   if (!isDataUrl(value)) return value ?? ''

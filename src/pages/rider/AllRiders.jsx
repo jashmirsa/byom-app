@@ -9,56 +9,14 @@ import { useAccount } from '../../context/AccountContext'
 import { useAppConfig } from '../../context/AppConfigContext'
 import { useToast } from '../../context/ToastContext'
 import { formatGigDate } from '../../lib/bookings'
-import { RIDER_EXPORT_WIDTH, exportRiderPdf, exportRiderPng } from '../../lib/riderExport'
-import {
-  deleteRider,
-  duplicateRiderDraft,
-  fetchRiders,
-  normaliseRiderItems,
-  resolveAccent,
-  resolveRiderPreset,
-  resolveRiderStyle,
-  saveRider,
-} from '../../lib/riders'
+import { RIDER_EXPORT_WIDTH, exportRiderPdf, exportRiderPng, waitForCard } from '../../lib/riderExport'
+import { deleteRider, duplicateRiderDraft, fetchRiders, riderCardProps, saveRider } from '../../lib/riders'
 import { BUTTON_GHOST, BUTTON_PRIMARY } from '../../lib/classes'
 
 const LABEL = 'text-[11px] font-semibold tracking-[0.14em] text-zinc-400 uppercase'
 const PANEL = 'rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-6'
 const CHIP = 'rounded-full border border-white/10 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300'
 const ACTION = `${BUTTON_GHOST} inline-flex min-h-11 items-center gap-2 px-3 text-sm disabled:opacity-40`
-
-// Props for RiderCard, built from a saved rider and the user's brand and app accent.
-function cardProps(rider, brandKit, appAccent) {
-  const style = resolveRiderStyle(rider.styleConfig)
-  return {
-    rider: {
-      ...rider,
-      hospitalityItems: normaliseRiderItems(rider.hospitalityItems),
-      technicalItems: normaliseRiderItems(rider.technicalItems),
-    },
-    brand: brandKit,
-    logoSrc: style.logoOverride || brandKit.logo || '',
-    accent: resolveAccent(style, appAccent),
-    preset: resolveRiderPreset(style.preset),
-    style,
-  }
-}
-
-// Fonts and logo images must finish loading before the off-screen card is rasterised.
-async function waitForCard(element) {
-  await document.fonts?.ready
-  await Promise.all(
-    [...element.querySelectorAll('img')].map((img) =>
-      img.complete
-        ? null
-        : new Promise((resolve) => {
-            img.addEventListener('load', resolve, { once: true })
-            img.addEventListener('error', resolve, { once: true })
-          }),
-    ),
-  )
-  await new Promise((resolve) => requestAnimationFrame(() => resolve()))
-}
 
 export default function AllRiders() {
   const { currentUser } = useAuth()
@@ -233,7 +191,7 @@ export default function AllRiders() {
 
       {exportJob && (
         <div aria-hidden="true" style={{ position: 'fixed', left: -100000, top: 0, width: RIDER_EXPORT_WIDTH }}>
-          <RiderCard cardRef={exportRef} {...cardProps(exportJob.rider, brandKit, appAccent)} />
+          <RiderCard cardRef={exportRef} {...riderCardProps(exportJob.rider, brandKit, appAccent)} />
         </div>
       )}
     </div>

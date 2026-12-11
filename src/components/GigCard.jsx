@@ -1,5 +1,7 @@
-import { CalendarDays, MapPin } from 'lucide-react'
+import { CalendarDays, ClipboardList, MapPin, Plus } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { formatGigDate, formatGigFee, formatGigTimeRange, hasGigPassed } from '../lib/bookings'
+import { BUTTON_GHOST } from '../lib/classes'
 import GigInvoiceAction from './GigInvoiceAction'
 
 const STATUS_TONES = {
@@ -9,7 +11,10 @@ const STATUS_TONES = {
   Completed: 'border-zinc-400/30 bg-zinc-400/10 text-zinc-300',
 }
 
-export default function GigCard({ gig, onOpen, className = '' }) {
+const ACTION_BUTTON = `${BUTTON_GHOST} w-full justify-center whitespace-nowrap`
+
+export default function GigCard({ gig, rider = null, canCreateRider = false, onOpen, onViewRider, className = '' }) {
+  const navigate = useNavigate()
   const passed = hasGigPassed(gig)
   const strike = passed ? 'line-through' : ''
   return (
@@ -56,7 +61,36 @@ export default function GigCard({ gig, onOpen, className = '' }) {
         <span>{formatGigTimeRange(gig) || 'Time TBC'}</span>
         <span className="font-display font-semibold text-white">{formatGigFee(gig)}</span>
       </div>
-      <GigInvoiceAction gig={gig} className="w-full justify-center" />
+      <div className="flex flex-col gap-2">
+        <GigInvoiceAction gig={gig} className="w-full justify-center whitespace-nowrap" />
+        {rider ? (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onViewRider(rider.id)
+            }}
+            className={ACTION_BUTTON}
+          >
+            <ClipboardList className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            View Rider
+          </button>
+        ) : (
+          canCreateRider && (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation()
+                navigate(`/rider/build?gigId=${gig.id}`)
+              }}
+              className={ACTION_BUTTON}
+            >
+              <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              Create Rider?
+            </button>
+          )
+        )}
+      </div>
     </div>
   )
 }

@@ -1,26 +1,56 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import ByomTipPill from '../../components/ByomTipPill'
 import EmptyStateCard from '../../components/EmptyStateCard'
 import GigCard from '../../components/GigCard'
 import GigDetailModal from '../../components/GigDetailModal'
+import RiderSnapshotModal from '../../components/rider/RiderSnapshotModal'
 import PageHeader from '../../components/PageHeader'
 import { getGuideHref } from '../../data/helpGuidesData'
 import SameDayItineraryCard from '../../components/SameDayItineraryCard'
+import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
-import { GIG_FILTERS, buildSameDayItineraries, isPastGig, matchesGigFilter, sortGigs } from '../../lib/bookings'
+import { useToast } from '../../context/ToastContext'
+import {
+  COMPLETED_STATUS,
+  GIG_FILTERS,
+  buildSameDayItineraries,
+  hasGigPassed,
+  isPastGig,
+  matchesGigFilter,
+  sortGigs,
+} from '../../lib/bookings'
 import { BUTTON_GHOST, BUTTON_PRIMARY } from '../../lib/classes'
 import { startOfToday } from '../../lib/format'
+import { fetchLinkedRidersByGig } from '../../lib/riders'
 
 const SCROLL_STEP = 300
 
 export default function MyGigs() {
   const navigate = useNavigate()
   const { gigs } = useBooking()
+  const { currentUser } = useAuth()
+  const { notify } = useToast()
+  const userId = currentUser?.id
   const [filter, setFilter] = useState('All')
   const [selectedId, setSelectedId] = useState(null)
+  const [viewRiderId, setViewRiderId] = useState(null)
+  const [ridersByGig, setRidersByGig] = useState(() => new Map())
   const carouselRef = useRef(null)
+
+  useEffect(() => {
+    if (!userId) return
+    let active = true
+    fetchLinkedRidersByGig(userId)
+      .then((map) => {
+        if (active) setRidersByGig(map)
+      })
+      .catch((error) => notify(error.message || 'Could not load linked riders', 'error'))
+    return () => {
+      active = false
+    }
+  }, [userId, notify])
 
   const today = startOfToday()
   const sorted = sortGigs(gigs)
@@ -28,6 +58,8 @@ export default function MyGigs() {
   const itineraries = buildSameDayItineraries(gigs, today)
   const filtered = sorted.filter((gig) => matchesGigFilter(gig, filter, today))
   const selectedGig = gigs.find((gig) => gig.id === selectedId)
+  // Riders can only be created for gigs that have not yet taken place.
+  const canCreateRider = (gig) => !isPastGig(gig, today) && !hasGigPassed(gig) && gig.status !== COMPLETED_STATUS
 
   const scrollCarousel = (direction) => {
     carouselRef.current?.scrollBy({ left: direction * SCROLL_STEP, behavior: 'smooth' })
@@ -91,7 +123,15 @@ export default function MyGigs() {
             className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {upcoming.map((gig) => (
-              <GigCard key={gig.id} gig={gig} onOpen={setSelectedId} className="w-72 shrink-0 snap-start" />
+              <GigCard
+                key={gig.id}
+                gig={gig}
+                rider={ridersByGig.get(gig.id)}
+                canCreateRider={canCreateRider(gig)}
+                onOpen={setSelectedId}
+                onViewRider={setViewRiderId}
+                className="w-72 shrink-0 snap-start"
+              />
             ))}
           </div>
         )}
@@ -126,7 +166,14 @@ export default function MyGigs() {
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {filtered.map((gig) => (
-              <GigCard key={gig.id} gig={gig} onOpen={setSelectedId} />
+              <GigCard
+                key={gig.id}
+                gig={gig}
+                rider={ridersByGig.get(gig.id)}
+                canCreateRider={canCreateRider(gig)}
+                onOpen={setSelectedId}
+                onViewRider={setViewRiderId}
+              />
             ))}
           </div>
         )}
@@ -135,6 +182,7 @@ export default function MyGigs() {
       {selectedGig && (
         <GigDetailModal key={selectedGig.id} gig={selectedGig} onClose={() => setSelectedId(null)} />
       )}
+      {viewRiderId && <RiderSnapshotModal key={viewRiderId} riderId={viewRiderId} onClose={() => setViewRiderId(null)} />}
     </>
   )
 }

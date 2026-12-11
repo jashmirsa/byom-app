@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 
-export default function Modal({ title, onClose, children, widthClass = 'max-w-2xl' }) {
+export default function Modal({ title, onClose, children, footer = null, widthClass = 'max-w-2xl' }) {
   const dialogRef = useRef(null)
 
   useEffect(() => {
@@ -45,6 +45,7 @@ export default function Modal({ title, onClose, children, widthClass = 'max-w-2x
           </button>
         </div>
         <div className="overflow-y-auto overscroll-contain p-4 sm:px-5 sm:py-5 md:px-6">{children}</div>
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-white/10 px-5 py-4 md:px-6">{footer}</div>}
       </div>
     </div>
   )

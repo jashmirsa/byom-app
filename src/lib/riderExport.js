@@ -17,6 +17,22 @@ function renderRiderCanvas(element, scale) {
   return withExportClone(element, RIDER_EXPORT_WIDTH, (clone) => renderElementToCanvas(clone, scale))
 }
 
+// Fonts and logo images must finish loading before the off-screen card is rasterised.
+export async function waitForCard(element) {
+  await document.fonts?.ready
+  await Promise.all(
+    [...element.querySelectorAll('img')].map((img) =>
+      img.complete
+        ? null
+        : new Promise((resolve) => {
+            img.addEventListener('load', resolve, { once: true })
+            img.addEventListener('error', resolve, { once: true })
+          }),
+    ),
+  )
+  await new Promise((resolve) => requestAnimationFrame(() => resolve()))
+}
+
 export async function exportRiderPng(element, title, scale) {
   const canvas = await renderRiderCanvas(element, scale)
   await downloadGigGuidePng(canvas, riderFileName(title, 'png'))

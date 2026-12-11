@@ -154,6 +154,7 @@ export default function BuildRider() {
   const [searchParams] = useSearchParams()
   const search = searchParams.toString()
   const requestedId = searchParams.get('id')
+  const gigParam = searchParams.get('gigId')
   const startsNew = searchParams.get('new') === '1'
   // Last query string that was applied, so a later saved-list refresh does not undo the user's selection.
   const appliedSearchRef = useRef('')
@@ -180,12 +181,20 @@ export default function BuildRider() {
       startDraft(createRiderDraft())
       return
     }
+    if (gigParam) {
+      const gig = gigs.find((item) => item.id === gigParam)
+      if (gig) {
+        appliedSearchRef.current = search
+        startDraft(createRiderDraft({ gig, title: `${gig.eventName} rider` }))
+      }
+      return
+    }
     const match = requestedId ? riders.find((rider) => rider.id === requestedId) : null
     if (match) {
       appliedSearchRef.current = search
       openRider(match)
     }
-  }, [search, requestedId, startsNew, riders])
+  }, [search, requestedId, gigParam, startsNew, riders, gigs])
 
   const dirty = savedSnapshot !== JSON.stringify(draft)
   const style = resolveRiderStyle(draft.styleConfig)
