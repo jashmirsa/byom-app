@@ -17,6 +17,8 @@ import AddGuestlist from './pages/guestlist/AddGuestlist'
 import GuestlistBroadcast from './pages/guestlist/GuestlistBroadcast'
 import GuestlistPassStyle from './pages/guestlist/GuestlistPassStyle'
 import DjPrep from './pages/dj/DjPrep'
+import BuildRider from './pages/rider/BuildRider'
+import AllRiders from './pages/rider/AllRiders'
 import CreateInvoice from './pages/invoices/CreateInvoice'
 import MyInvoices from './pages/invoices/MyInvoices'
 import InvoiceTemplates from './pages/invoices/InvoiceTemplates'
@@ -84,6 +86,8 @@ const PAGE_COMPONENTS = {
   'guestlist-broadcast': GuestlistBroadcast,
   'guestlist-pass-style': GuestlistPassStyle,
   'dj-prep': DjPrep,
+  'build-rider': BuildRider,
+  'all-riders': AllRiders,
   'my-invoices': MyInvoices,
   'create-invoice': CreateInvoice,
   'invoice-templates': InvoiceTemplates,

@@ -14,16 +14,19 @@ const BUCKET = 'plugin-bundles'
 const SIGNED_URL_TTL_SECONDS = 300
 
 function json(body: unknown, status = 200) {
-  return withCors(new Response(JSON.stringify(body), {
+  return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
-  }))
+  })
 }
 
 // Applies CORS headers to every response, including unexpected failures.
-function withCors(response: Response) {
+// Preflight echoes the requested headers so no custom header is blocked.
+function withCors(response: Response, request: Request) {
   const headers = new Headers(response.headers)
+  const requested = request.headers.get('access-control-request-headers')
   for (const [key, value] of Object.entries(CORS_HEADERS)) headers.set(key, value)
+  if (requested) headers.set('Access-Control-Allow-Headers', requested)
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
@@ -74,10 +77,10 @@ async function route(request: Request): Promise<Response> {
 
 Deno.serve(async (request) => {
   try {
-    return await route(request)
+    return withCors(await route(request), request)
   } catch (error) {
     console.error('plugins-sync unhandled error', error)
-    return json({ ok: false, error: 'Unexpected server error' }, 500)
+    return withCors(json({ ok: false, error: 'Unexpected server error' }, 500), request)
   }
 })
 

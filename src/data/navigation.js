@@ -133,6 +133,16 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'my-rider',
+    slug: 'my-rider',
+    label: 'My Rider',
+    icon: FileText,
+    pages: [
+      { id: 'build-rider', label: 'Build Rider', icon: PenLine, path: '/rider/build', description: 'Build, customise and export Hospitality and Technical riders for your gigs.' },
+      { id: 'all-riders', label: 'All Riders', icon: Files, path: '/rider/all', description: 'Browse, duplicate, export and manage every rider you have saved.', activePaths: ['/rider/build'] },
+    ],
+  },
+  {
     id: 'media',
     slug: 'media-kit',
     label: 'Media Kit & Press',
@@ -294,7 +304,7 @@ export function getMenuSectionDefinitions(menuType = 'all') {
       .map((section) => ({ ...section, pages: section.pages.filter((page) => !page.influencerOnly) }))
   }
   if (menuType === 'influencer') {
-    const influencerOrder = ['overview', 'brand-deals', 'invoices-influencer', 'media',     'networking', 'social', 'help', 'account', 'notifications']
+    const influencerOrder = ['overview', 'brand-deals', 'invoices-influencer', 'media', 'my-rider', 'networking', 'social', 'help', 'account', 'notifications']
     const definitions = new Map(
       SECTIONS
         .filter((section) => !section.adminOnly && !section.djOnly)

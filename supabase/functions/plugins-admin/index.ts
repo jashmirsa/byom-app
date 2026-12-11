@@ -3,14 +3,14 @@
 // Requires migration 20261220000000_plugin_registry.sql. SUPABASE_SERVICE_ROLE_KEY is provided automatically.
 //
 // Routes (the function is mounted at /functions/v1/plugins-admin):
-//   POST   /plugins/upload          multipart form, field "file" = .byom-plugin / .zip archive.
+//   POST   (any path)               JSON body { action: "upsert", manifest, bundle_url, sha256_hash }.
+//                                   The browser uploads the .byom-plugin binary to the plugin-bundles bucket first.
 //                                   Same slug with a different version updates the plugin in place.
 //   PATCH  /plugins/:id/toggle      JSON body { "enabled": boolean }
 //   DELETE /plugins/:id             removes the record and its bundle
 // Listing is handled by RLS on public.plugins: admins read every row, other users read enabled rows only.
 // Signed download URLs for enabled plugins are issued by the plugins-sync function.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { unzipSync } from 'npm:fflate@0.8.2'
 import { type PluginManifest, validatePluginManifest } from '../_shared/pluginManifest.ts'
 
 const CORS_HEADERS = {
@@ -20,21 +20,23 @@ const CORS_HEADERS = {
 }
 
 // Applies CORS headers to every response, including ones built elsewhere and unexpected failures.
-function withCors(response: Response) {
+// Preflight echoes the requested headers so no custom or multipart header is blocked.
+function withCors(response: Response, request: Request) {
   const headers = new Headers(response.headers)
+  const requested = request.headers.get('access-control-request-headers')
   for (const [key, value] of Object.entries(CORS_HEADERS)) headers.set(key, value)
+  if (requested) headers.set('Access-Control-Allow-Headers', requested)
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
 const BUCKET = 'plugin-bundles'
 const MAX_BUNDLE_BYTES = 50 * 1024 * 1024
-const MAX_MANIFEST_BYTES = 64 * 1024
+const SHA256_PATTERN = /^[0-9a-f]{64}$/
 const PROFILE_PAGE_SIZE = 1000
 const NOTIFICATION_BATCH_SIZE = 500
 const REALTIME_CHANNEL = 'plugins'
 const OFFICIAL_SENDER = 'B.Y.O.M'
 
-const UPLOAD_PATH = /\/plugins\/upload\/?$/
 const TOGGLE_PATH = /\/plugins\/([0-9a-fA-F-]{36})\/toggle\/?$/
 const PLUGIN_PATH = /\/plugins\/([0-9a-fA-F-]{36})\/?$/
 
@@ -85,65 +87,51 @@ async function requireAdmin(request: Request): Promise<{ ok: true; userId: strin
   return { ok: true, userId: userData.user.id }
 }
 
-async function sha256Hex(bytes: Uint8Array) {
+async function sha256Hex(bytes: Uint8Array<ArrayBuffer>) {
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-// Reads manifest.json from the archive root and reports every entry name, so renderer and worker paths can be checked.
-function readArchive(bytes: Uint8Array) {
-  const names = new Set<string>()
-  let manifestText: string | null = null
-  const files = unzipSync(bytes, {
-    filter(info) {
-      names.add(info.name)
-      if (info.name !== 'manifest.json') return false
-      if ((info.originalSize ?? 0) > MAX_MANIFEST_BYTES) throw new Error('manifest.json is too large.')
-      return true
-    },
-  })
-  const manifestBytes = files['manifest.json']
-  if (manifestBytes) manifestText = new TextDecoder().decode(manifestBytes)
-  return { names, manifestText }
+// Downloads the uploaded object and checks its bytes against the hash the client reported.
+// The stored bytes are what the database record describes, whatever the browser sent.
+async function verifyStoredBundle(client: SupabaseClient, objectPath: string, expectedSha256: string) {
+  const { data, error } = await client.storage.from(BUCKET).download(objectPath)
+  if (error || !data) {
+    return { ok: false as const, status: 422, message: 'The bundle was not found in storage. Upload it before saving the plugin.' }
+  }
+  if (data.size > MAX_BUNDLE_BYTES) {
+    await client.storage.from(BUCKET).remove([objectPath])
+    return { ok: false as const, status: 413, message: 'Plugin bundles must be 50 MB or smaller.' }
+  }
+  const actual = await sha256Hex(new Uint8Array(await data.arrayBuffer()))
+  if (actual !== expectedSha256) {
+    await client.storage.from(BUCKET).remove([objectPath])
+    return { ok: false as const, status: 422, message: 'The uploaded bundle does not match sha256_hash.' }
+  }
+  return { ok: true as const }
 }
 
-async function handleUpload(request: Request, adminId: string) {
-  let form: FormData
+async function handleUpsert(request: Request, adminId: string) {
+  let body: unknown
   try {
-    form = await request.formData()
+    body = await request.json()
   } catch {
-    return errorResponse('Upload must be sent as multipart form data with a "file" field.', 400)
+    return errorResponse('Request body must be JSON.', 400)
   }
-  const file = form.get('file')
-  if (!(file instanceof File)) return errorResponse('Attach a .byom-plugin or .zip archive in the "file" field.', 400)
-  if (file.size === 0) return errorResponse('The uploaded archive is empty.', 400)
-  if (file.size > MAX_BUNDLE_BYTES) return errorResponse('Plugin bundles must be 50 MB or smaller.', 413)
+  const input = (body ?? {}) as { action?: unknown; manifest?: unknown; bundle_url?: unknown; sha256_hash?: unknown }
+  if (input.action !== 'upsert') return errorResponse('Unknown action. Expected "upsert".', 400)
 
-  const bytes = new Uint8Array(await file.arrayBuffer())
-
-  let archive: { names: Set<string>; manifestText: string | null }
-  try {
-    archive = readArchive(bytes)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'The archive could not be read.'
-    return errorResponse(`Invalid plugin archive: ${message}`, 400)
-  }
-  if (archive.manifestText === null) return errorResponse('The archive must contain manifest.json at its root.', 400)
-
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(archive.manifestText)
-  } catch {
-    return errorResponse('manifest.json is not valid JSON.', 400)
-  }
-  const validation = validatePluginManifest(parsed)
-  if (!validation.ok) return errorResponse('manifest.json is invalid.', 422, validation.errors)
+  const validation = validatePluginManifest(input.manifest)
+  if (!validation.ok) return errorResponse('manifest is invalid.', 422, validation.errors)
   const manifest = validation.manifest
 
-  const missingEntries = [manifest.entry.renderer, manifest.entry.worker]
-    .filter((path): path is string => Boolean(path) && !archive.names.has(path as string))
-  if (missingEntries.length) {
-    return errorResponse('The archive is missing files referenced by manifest.json.', 422, missingEntries)
+  const sha256 = typeof input.sha256_hash === 'string' ? input.sha256_hash : ''
+  if (!SHA256_PATTERN.test(sha256)) {
+    return errorResponse('sha256_hash must be a lowercase hex SHA-256 digest.', 400)
+  }
+  const objectPath = `${manifest.id}/${manifest.version}/${sha256}.byom-plugin`
+  if (input.bundle_url !== objectPath) {
+    return errorResponse('bundle_url must be the storage path for this manifest and sha256_hash.', 400)
   }
 
   const serviceClient = serviceClientFor()
@@ -154,16 +142,12 @@ async function handleUpload(request: Request, adminId: string) {
     .maybeSingle()
   if (lookupError) return errorResponse('Could not check existing plugins', 500)
   if (existing && existing.version === manifest.version) {
+    if (existing.bundle_url !== objectPath) await serviceClient.storage.from(BUCKET).remove([objectPath])
     return errorResponse(`Version ${manifest.version} of "${manifest.id}" already exists. Bump the version to upload it again.`, 409)
   }
 
-  const sha256 = await sha256Hex(bytes)
-  const objectPath = `${manifest.id}/${manifest.version}/${sha256}.byom-plugin`
-
-  const { error: uploadError } = await serviceClient.storage
-    .from(BUCKET)
-    .upload(objectPath, bytes, { contentType: 'application/zip', upsert: true })
-  if (uploadError) return errorResponse(`Could not store the bundle: ${uploadError.message}`, 500)
+  const stored = await verifyStoredBundle(serviceClient, objectPath, sha256)
+  if (!stored.ok) return errorResponse(stored.message, stored.status)
 
   const fields = {
     name: manifest.name,
@@ -358,24 +342,24 @@ async function route(request: Request): Promise<Response> {
   if (request.method === 'OPTIONS') return new Response('ok', { status: 200, headers: CORS_HEADERS })
 
   const { pathname } = new URL(request.url)
-  const isUpload = request.method === 'POST' && UPLOAD_PATH.test(pathname)
+  const isUpsert = request.method === 'POST'
   const toggleMatch = request.method === 'PATCH' ? pathname.match(TOGGLE_PATH) : null
   const deleteMatch = request.method === 'DELETE' ? pathname.match(PLUGIN_PATH) : null
-  if (!isUpload && !toggleMatch && !deleteMatch) return errorResponse('Not found', 404)
+  if (!isUpsert && !toggleMatch && !deleteMatch) return errorResponse('Not found', 404)
 
   const admin = await requireAdmin(request)
   if (!admin.ok) return admin.response
 
-  if (isUpload) return handleUpload(request, admin.userId)
+  if (isUpsert) return handleUpsert(request, admin.userId)
   if (deleteMatch) return handleDelete(deleteMatch[1], admin.userId)
   return handleToggle(request, toggleMatch![1], admin.userId)
 }
 
 Deno.serve(async (request) => {
   try {
-    return withCors(await route(request))
+    return withCors(await route(request), request)
   } catch (error) {
     console.error('plugins-admin unhandled error', error)
-    return withCors(errorResponse('Unexpected server error', 500))
+    return withCors(errorResponse('Unexpected server error', 500), request)
   }
 })
