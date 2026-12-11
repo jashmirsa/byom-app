@@ -1,4 +1,4 @@
-// Shared by Brand Kit, Press Kit, public cards and the admin card editor.
+// Shared by the profile builder, press kit, public cards and the admin card editor.
 // Each key doubles as the platform id used by SocialPlatformIcon.
 export const SOCIAL_LINK_FIELDS = [
   { key: 'instagram', label: 'Instagram', placeholder: 'instagram.com/yourname' },
@@ -30,6 +30,7 @@ export function createBlankBrandKit(overrides = {}) {
     profilePicture: '',
     coverPhoto: '',
     logo: '',
+    genres: [],
     links: { ...DEFAULT_LINKS },
     ...overrides,
   }

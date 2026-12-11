@@ -8,10 +8,12 @@ import PageHeader from '../../components/PageHeader'
 import RevenueSnapshot from '../../components/RevenueSnapshot'
 import HolographicMemberCard from '../../components/HolographicMemberCard'
 import SameDayItineraryCard from '../../components/SameDayItineraryCard'
+import SetupProgressBanner from '../../components/SetupProgressBanner'
 import { useAccount } from '../../context/AccountContext'
 import { useAdmin } from '../../context/AdminContext'
 import { useBooking } from '../../context/BookingContext'
 import { useInvoices } from '../../context/InvoiceContext'
+import { useMedia } from '../../context/MediaContext'
 import { useNetworking } from '../../context/NetworkingContext'
 import { buildSameDayItineraries, isPastGig, sortGigs } from '../../lib/bookings'
 import {
@@ -45,6 +47,7 @@ function clickableProps(onActivate) {
 export default function Home() {
   const navigate = useNavigate()
   const { isDJ, isVerified, brandKit } = useAccount()
+  const { pressKit } = useMedia()
   const { _settings } = useAdmin()
   const { gigs, contacts } = useBooking()
   const { invoices } = useInvoices()
@@ -106,6 +109,8 @@ export default function Home() {
             : 'Your brand campaigns, earnings and week at a glance.'
         }
       />
+
+      <SetupProgressBanner brandKit={brandKit} pressKit={pressKit} dismissible />
 
       <div className="mb-6 animate-fade-up animation-delay-0">
         <HolographicMemberCard 

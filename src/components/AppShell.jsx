@@ -8,6 +8,7 @@ import { useAdmin } from '../context/AdminContext'
 import { useAdminProfile } from '../context/AdminProfileContext'
 import { useAuth } from '../context/AuthContext'
 import { toHref } from '../lib/media'
+import { builderLink } from '../lib/profileBuilder'
 import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 import { ADMIN_DEFAULT_PATH, DEFAULT_PATH, WORKSPACES } from '../data/navigation'
 import NavPanel from './NavPanel'
@@ -143,9 +144,9 @@ export default function AppShell() {
             placement="up"
             className="w-full"
             onNavigate={() => setMobileOpen(false)}
-            editProfileTo={isAdminWorkspace ? '/admin/profile' : '/account/my-card'}
-            editProfileLabel={isAdminWorkspace ? 'Admin Profile' : 'My Card / Profile Settings'}
-            viewProfileTo={isAdminWorkspace ? `/card/${adminCard.slug}` : '/account/my-card'}
+            editProfileTo={isAdminWorkspace ? '/admin/profile' : builderLink('identity')}
+            editProfileLabel={isAdminWorkspace ? 'Admin Profile' : 'Profile & Card Builder'}
+            viewProfileTo={isAdminWorkspace ? `/card/${adminCard.slug}` : '/overview/card-snapshot'}
             name={isAdminWorkspace ? profile.displayName : brandKit.displayName}
             handle={isAdminWorkspace ? profile.username : brandKit.username}
             roleLabel={isAdminWorkspace ? profile.roleLabel : isDJ ? ACCOUNT_TYPE_LABELS.dj : ACCOUNT_TYPE_LABELS.influencer}

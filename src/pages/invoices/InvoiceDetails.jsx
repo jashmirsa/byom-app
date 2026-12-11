@@ -20,11 +20,11 @@ export default function InvoiceDetails() {
   const hasOverride = Boolean(details.logoDataUrl)
   const logoNote = hasOverride
     ? brandKit.logo
-      ? 'Using a custom invoice logo. It overrides your Brand Kit logo.'
+      ? 'Using a custom invoice logo. It overrides your profile logo.'
       : 'Using a custom invoice logo.'
     : brandKit.logo
-      ? 'Inheriting your Brand Kit logo. Upload a logo below to override it for invoices.'
-      : 'No Brand Kit logo yet. Upload one in Brand Kit Upload or add an invoice logo here.'
+      ? 'Inheriting your profile logo. Upload a logo below to override it for invoices.'
+      : 'No profile logo yet. Add one in the Profile & Press Kit builder or add an invoice logo here.'
 
   const field = (key) => ({
     value: details[key],
@@ -49,11 +49,11 @@ export default function InvoiceDetails() {
               type="button"
               onClick={() => {
                 updateDetails({ logoDataUrl: '' })
-                notify('Invoices now use the Brand Kit logo.')
+                notify('Invoices now use the profile logo.')
               }}
               className={`${BUTTON_GHOST} w-fit`}
             >
-              Use Brand Kit logo
+              Use profile logo
             </button>
           )}
           <LogoDropzone

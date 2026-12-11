@@ -10,15 +10,15 @@ export const GUIDE_CATEGORIES = ['All', 'Basics', 'Bookings & Pitching', 'Operat
 export const HELP_GUIDES = [
   {
     id: 'my-profile',
-    title: 'Set Up Your Card & Brand Kit',
+    title: 'Set Up Your Profile & Card',
     category: 'Basics',
-    pageId: 'my-card',
-    feature: 'My Card',
-    summary: 'Make your public card and brand assets ready to share before you pitch anyone.',
+    pageId: 'press-kit',
+    feature: 'Profile & Press Kit',
+    summary: 'Make your public card, brand assets and EPK ready to share before you pitch anyone.',
     buttons: ['Save changes', 'Upload photo'],
     steps: [
-      { title: 'Complete your profile', body: 'Add your display name, bio, genres and location on My Card. Promoters read this first.' },
-      { title: 'Upload your brand kit', body: 'Add a logo, profile photo, colours and fonts from Brand Kit Upload in the same section.' },
+      { title: 'Complete your profile', body: 'In Identity, add your display name, bio, genres and location. Promoters read this first.' },
+      { title: 'Add your visuals', body: 'In Visuals & Brand Assets, add a logo, profile photo, cover photo and press photos.' },
       { title: 'Save and preview', body: 'Hit Save changes, then check your public card from My Card Snapshot on Home.' },
     ],
     proTip: 'Use one photo and one logo across your card, press kit and rate card. A profile that looks the same everywhere reads as professional.',

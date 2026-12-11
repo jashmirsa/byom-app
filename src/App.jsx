@@ -1,4 +1,4 @@
-﻿import { Navigate, Route, Routes } from 'react-router-dom'
+﻿import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AppShell from './components/AppShell'
 import DjOnlyGate from './components/DjOnlyGate'
 import GlobalBackButton, { BackButtonSlotProvider } from './components/GlobalBackButton'
@@ -21,7 +21,7 @@ import CreateInvoice from './pages/invoices/CreateInvoice'
 import MyInvoices from './pages/invoices/MyInvoices'
 import InvoiceTemplates from './pages/invoices/InvoiceTemplates'
 import InvoiceDetails from './pages/invoices/InvoiceDetails'
-import PressKit from './pages/media/PressKit'
+import ProfileBuilder from './pages/media/ProfileBuilder'
 import UploadPress from './pages/media/UploadPress'
 import UploadMixes from './pages/media/UploadMixes'
 import RateCard from './pages/media/RateCard'
@@ -29,8 +29,6 @@ import FindVenues from './pages/networking/FindVenues'
 import SocialTools from './pages/networking/SocialTools'
 import VerifiedBrands from './pages/networking/VerifiedBrands'
 import DraftPitch from './pages/networking/DraftPitch'
-import MyCard from './pages/account/MyCard'
-import BrandKit from './pages/account/BrandKit'
 import AppSettings from './pages/account/AppSettings'
 import ActiveCampaigns from './pages/campaigns/ActiveCampaigns'
 import Deliverables from './pages/campaigns/Deliverables'
@@ -61,6 +59,15 @@ import LandingPage from './pages/LandingPage'
 import CommandCenter from './pages/CommandCenter'
 import CommandCenterGate from './components/CommandCenterGate'
 import DownloadApp from './pages/DownloadApp'
+import { BUILDER_PATH } from './lib/profileBuilder'
+
+// Old My Card and Brand Kit URLs now open the builder. Query string and hash are kept, so ?section= still works.
+function LegacyBuilderRedirect({ defaultSection = 'identity' }) {
+  const { search, hash } = useLocation()
+  const params = new URLSearchParams(search)
+  if (!params.get('section')) params.set('section', defaultSection)
+  return <Navigate to={`${BUILDER_PATH}?${params.toString()}${hash}`} replace />
+}
 
 const PAGE_COMPONENTS = {
   home: Home,
@@ -79,7 +86,7 @@ const PAGE_COMPONENTS = {
   'create-invoice': CreateInvoice,
   'invoice-templates': InvoiceTemplates,
   'invoice-details': InvoiceDetails,
-  'press-kit': PressKit,
+  'press-kit': ProfileBuilder,
   'upload-press': UploadPress,
   'upload-mixes': UploadMixes,
   'rate-card': RateCard,
@@ -87,9 +94,7 @@ const PAGE_COMPONENTS = {
   'social-tools': SocialTools,
   'find-brands': VerifiedBrands,
   'draft-pitch': DraftPitch,
-  'my-card': MyCard,
   'help-guides': HelpGuideTab,
-  'brand-kit': BrandKit,
   'app-settings': AppSettings,
   'active-campaigns': ActiveCampaigns,
   'deliverables': Deliverables,
@@ -131,6 +136,8 @@ export default function App() {
         }
       >
         <Route path="/admin/card" element={<Navigate to="/admin/profile" replace />} />
+        <Route path="/account/my-card" element={<LegacyBuilderRedirect />} />
+        <Route path="/account/brand-kit" element={<LegacyBuilderRedirect />} />
         {SECTIONS.flatMap((section) =>
           section.pages.map((page) => {
             const Component = PAGE_COMPONENTS[page.id]

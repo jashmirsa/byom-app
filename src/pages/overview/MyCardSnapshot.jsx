@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, Download, Loader2 } from 'lucide-react'
+import { Check, Copy, Download, Loader2, Pencil } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import GlassCard from '../../components/GlassCard'
 import PageHeader from '../../components/PageHeader'
@@ -10,6 +10,8 @@ import { useToast } from '../../context/ToastContext'
 import VerifiedBadge from '../../components/VerifiedBadge'
 import { SOCIAL_LINK_FIELDS } from '../../lib/brandKit'
 import { BUTTON_GHOST } from '../../lib/classes'
+import { copyText } from '../../lib/clipboard'
+import { builderLink } from '../../lib/profileBuilder'
 import { toHref } from '../../lib/media'
 import { exportCardAsImage } from '../../lib/exportCardAsImage'
 
@@ -23,17 +25,18 @@ export default function MyCardSnapshot() {
   const shareUrl = `${window.location.origin}${cardPath}`
   const linkValues = Object.values(brandKit.links ?? {})
   const cardStats = [
-    { label: 'Genres', value: String(brandKit.genres?.length ?? 0) },
-    { label: 'Links added', value: String(linkValues.filter(isFilled).length) },
-    { label: 'Photos added', value: String([brandKit.profilePicture, brandKit.coverPhoto].filter(isFilled).length) },
+    { label: 'Genres', value: String(brandKit.genres?.length ?? 0), section: 'identity' },
+    { label: 'Links added', value: String(linkValues.filter(isFilled).length), section: 'links' },
+    { label: 'Photos added', value: String([brandKit.profilePicture, brandKit.coverPhoto].filter(isFilled).length), section: 'visuals' },
   ]
   const cardReadiness = [
     {
       label: 'Profile',
       value: percentFilled([brandKit.displayName, brandKit.username, brandKit.tagline, brandKit.bio, brandKit.location, brandKit.bookingEmail]),
+      section: 'identity',
     },
-    { label: 'Media', value: percentFilled([brandKit.profilePicture, brandKit.coverPhoto]) },
-    { label: 'Links', value: percentFilled(linkValues) },
+    { label: 'Media', value: percentFilled([brandKit.profilePicture, brandKit.coverPhoto]), section: 'visuals' },
+    { label: 'Links', value: percentFilled(linkValues), section: 'links' },
   ]
   const initials = brandKit.displayName
     .split(' ')
@@ -50,12 +53,8 @@ export default function MyCardSnapshot() {
   }, [copyState])
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl)
-      setCopyState('copied')
-    } catch {
-      setCopyState('error')
-    }
+    const copied = await copyText(shareUrl)
+    setCopyState(copied ? 'copied' : 'error')
   }
 
   const handleExportCard = async () => {
@@ -81,7 +80,11 @@ export default function MyCardSnapshot() {
         description="This is how your public card appears to venues, promoters and brands."
       />
 
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <Link to={builderLink('identity', 'card-snapshot')} className={`${BUTTON_GHOST} justify-center`}>
+          <Pencil className="h-4 w-4" aria-hidden="true" />
+          Edit Card
+        </Link>
         <button
           type="button"
           onClick={handleExportCard}
@@ -171,8 +174,8 @@ export default function MyCardSnapshot() {
                 <Link to={cardPath} target="_blank" rel="noreferrer" className={`${BUTTON_GHOST} justify-center`}>
                   Open Public Card
                 </Link>
-                <Link to="/account/my-card" className={`${BUTTON_GHOST} justify-center`}>
-                  Edit My Card
+                <Link to={builderLink('identity', 'card-snapshot')} className={`${BUTTON_GHOST} justify-center`}>
+                  Edit Profile
                 </Link>
               </div>
             </div>
@@ -182,10 +185,12 @@ export default function MyCardSnapshot() {
         <div className="flex flex-col gap-4 lg:col-span-3">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {cardStats.map((stat) => (
-              <GlassCard key={stat.label} className="p-5">
-                <p className="text-xs text-zinc-400">{stat.label}</p>
-                <p className="mt-2 font-display text-2xl font-semibold text-white">{stat.value}</p>
-              </GlassCard>
+              <Link key={stat.label} to={builderLink(stat.section, 'card-snapshot')} className="block rounded-2xl transition hover:-translate-y-0.5">
+                <GlassCard className="h-full p-5">
+                  <p className="text-xs text-zinc-400">{stat.label}</p>
+                  <p className="mt-2 font-display text-2xl font-semibold text-white">{stat.value}</p>
+                </GlassCard>
+              </Link>
             ))}
           </div>
 
@@ -193,7 +198,9 @@ export default function MyCardSnapshot() {
             <h3 className="text-sm font-medium text-white">Profile readiness</h3>
             <div className="mt-6 grid grid-cols-1 justify-items-center gap-6 sm:grid-cols-3">
               {cardReadiness.map((item) => (
-                <ProgressRing key={item.label} value={item.value} label={item.label} />
+                <Link key={item.label} to={builderLink(item.section, 'card-snapshot')} className="rounded-2xl transition hover:opacity-80">
+                  <ProgressRing value={item.value} label={item.label} />
+                </Link>
               ))}
             </div>
           </GlassCard>

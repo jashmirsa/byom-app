@@ -247,7 +247,7 @@ export default function GigGuide() {
             />
           </label>
           {!brandKit.logo && (
-            <p className="text-xs text-zinc-400">Upload your logo in Brand Kit Upload to display it here.</p>
+            <p className="text-xs text-zinc-400">Upload your logo in the Profile & Press Kit builder to display it here.</p>
           )}
 
           <div className="flex flex-col gap-3">

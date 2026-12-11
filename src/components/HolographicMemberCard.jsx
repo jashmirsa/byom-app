@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import VerifiedBadge from './VerifiedBadge'
 import HeroHubCard from './HeroHubCard'
+import QuickCopyLinks from './QuickCopyLinks'
 import { useAppConfig } from '../context/AppConfigContext'
 import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 
@@ -126,6 +127,7 @@ export default function HolographicMemberCard({ user, isDJ, isVerified }) {
             <HeroHubCard promo={heroPromo} />
 
             <div className="flex flex-wrap justify-end gap-2">
+              <QuickCopyLinks username={user?.username} className="w-full justify-end" />
               <Link
                 to="/overview/card-snapshot"
                 className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-semibold text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/[0.09]"
@@ -174,6 +176,7 @@ export default function HolographicMemberCard({ user, isDJ, isVerified }) {
 
               {/* Open Card button */}
               <div className="mt-2 flex flex-wrap justify-end gap-2">
+                <QuickCopyLinks username={user?.username} />
                 <Link to="/overview/card-snapshot" className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-semibold text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/[0.09]">Open Card <ArrowRight className="h-4 w-4" /></Link>
                 <Link to="/card/byom" className="inline-flex items-center rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-white/[0.06] hover:text-white">What is BYOM?</Link>
               </div>

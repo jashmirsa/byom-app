@@ -63,7 +63,7 @@ export const FEATURE_TOGGLES = [
   { key: 'gig-guide', label: 'Generate Gig Guide', pageIds: ['gig-guide'] },
   { key: 'dj-prep', label: 'BYOM DJ Prep', pageIds: ['dj-prep'] },
   { key: 'invoices', label: 'Invoices', pageIds: ['my-invoices', 'invoice-templates', 'invoice-details'] },
-  { key: 'press-kit', label: 'Create Press Kit', pageIds: ['press-kit'] },
+  { key: 'press-kit', label: 'Profile & Press Kit', pageIds: ['press-kit'] },
   { key: 'upload-press', label: 'Upload Press Media', pageIds: ['upload-press'] },
   { key: 'upload-mixes', label: 'Upload Mixes', pageIds: ['upload-mixes'] },
   { key: 'rate-card', label: 'Rate Card', pageIds: ['rate-card'] },
@@ -71,8 +71,6 @@ export const FEATURE_TOGGLES = [
   { key: 'social-tools', label: 'Social Media Tools', pageIds: ['social-tools'] },
   { key: 'find-brands', label: 'Find Brands', pageIds: ['find-brands'] },
   { key: 'draft-pitch', label: 'Draft A Pitch', pageIds: ['draft-pitch'] },
-  { key: 'my-card', label: 'My Card', pageIds: ['my-card'] },
-  { key: 'brand-kit', label: 'Brand Kit Upload', pageIds: ['brand-kit'] },
   { key: 'notifications', label: 'Notifications', pageIds: ['bookings', 'system-updates'] },
   { key: 'help-guides', label: 'Help & Guides', pageIds: ['help-guides'] },
 ]

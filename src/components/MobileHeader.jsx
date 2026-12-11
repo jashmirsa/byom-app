@@ -8,6 +8,7 @@ import { WORKSPACES } from '../data/navigation'
 import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
 import BrandLogo from './BrandLogo'
 import ProfileMenu from './ProfileMenu'
+import { builderLink } from '../lib/profileBuilder'
 
 export default function MobileHeader({ isAdmin, isAdminWorkspace, switchLabel, onSwitch, onSignOut }) {
   const { accountType, brandKit } = useAccount()
@@ -50,9 +51,9 @@ export default function MobileHeader({ isAdmin, isAdminWorkspace, switchLabel, o
           switchLabel={switchLabel}
           onSwitch={onSwitch}
           onSignOut={onSignOut}
-          editProfileTo={adminMode ? '/admin/profile' : '/account/my-card'}
-          editProfileLabel={adminMode ? 'Admin Profile' : 'My Card / Profile Settings'}
-          viewProfileTo={adminMode ? `/card/${adminCard.slug}` : '/account/my-card'}
+          editProfileTo={adminMode ? '/admin/profile' : builderLink('identity')}
+          editProfileLabel={adminMode ? 'Admin Profile' : 'Profile & Card Builder'}
+          viewProfileTo={adminMode ? `/card/${adminCard.slug}` : '/overview/card-snapshot'}
         >
           {avatarSrc ? (
             <img src={avatarSrc} alt="" className="h-8 w-8 rounded-full object-cover" />

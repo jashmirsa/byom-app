@@ -4,6 +4,7 @@ import { useAccount } from '../context/AccountContext'
 import { useToast } from '../context/ToastContext'
 import { useNavigationOrder } from '../context/NavigationOrderContext'
 import { ACCOUNT_TYPE_LABELS } from '../lib/accountLabels'
+import { copyText } from '../lib/clipboard'
 
 export default function ProfileHero() {
   const { isDJ, brandKit, currentUser } = useAccount()
@@ -18,13 +19,10 @@ export default function ProfileHero() {
   const shareLink = brandKit.username ? `${window.location.origin}/card/${brandKit.username}` : ''
 
   const handleShare = async () => {
-    if (!shareLink) return notify('Set a username in Brand Kit to share your profile.', 'error')
-    try {
-      await navigator.clipboard.writeText(shareLink)
-      notify('Profile link copied to clipboard')
-    } catch {
-      notify('Could not copy the link. Copy it from the address above.', 'error')
-    }
+    if (!shareLink) return notify('Set a username in your profile builder to share your card.', 'error')
+    const copied = await copyText(shareLink)
+    if (copied) notify('Profile link copied to clipboard')
+    else notify('Could not copy the link. Copy it from the address above.', 'error')
   }
 
   return (

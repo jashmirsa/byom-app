@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeftRight, IdCard, LogOut, Settings, Shield, ShieldCheck, UserRound } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import LoginSecurityModal from './LoginSecurityModal'
+import { builderLink } from '../lib/profileBuilder'
 
 const MENU_LINK =
   'flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-normal whitespace-nowrap text-zinc-200 transition hover:bg-white/[0.06] hover:text-white'
@@ -15,9 +16,9 @@ export default function ProfileMenu({
   triggerClassName = 'flex w-full items-center text-left',
   className = '',
   onNavigate,
-  editProfileTo = '/account/my-card',
+  editProfileTo = builderLink('identity'),
   editProfileLabel = 'Edit Profile',
-  viewProfileTo = '/account/my-card',
+  viewProfileTo = '/overview/card-snapshot',
   name = '',
   handle = '',
   roleLabel = '',

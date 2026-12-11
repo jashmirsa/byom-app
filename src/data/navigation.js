@@ -138,7 +138,7 @@ export const SECTIONS = [
     icon: Clapperboard,
     pages: [
       { id: 'rate-card', label: 'Rate Card Builder', icon: CreditCard, path: '/media/rate-card', description: 'Create and manage your rate card.' },
-      { id: 'press-kit', label: 'Create Press Kit', icon: Newspaper, path: '/media/press-kit', description: 'Assemble your bio, stats and contact sheet.' },
+      { id: 'press-kit', label: 'Profile & Press Kit', icon: Newspaper, path: '/media/press-kit', description: 'Edit your profile, public card, brand assets and EPK in one place.' },
       { id: 'upload-press', label: 'Upload Press Media', icon: ImagePlus, path: '/media/upload-press', description: 'Store photos, logos and artwork.' },
       { id: 'upload-mixes', label: 'Upload Mixes (YouTube)', icon: Video, path: '/media/upload-mixes', djOnly: true, description: 'Publish and organise your mixes.' },
     ],
@@ -170,9 +170,6 @@ export const SECTIONS = [
     label: 'Account & Settings',
     icon: UserRoundCog,
     pages: [
-      { id: 'my-card', label: 'My Creator Card', icon: UserRound, path: '/account/my-card', description: 'Edit your creator card and deliverables.', influencerOnly: true },
-      { id: 'my-card', label: 'My Card', icon: UserRound, path: '/account/my-card', description: 'Edit the details on your public card.', djOnly: true },
-      { id: 'brand-kit', label: 'Brand Kit Upload', icon: Palette, path: '/account/brand-kit', description: 'Logos, colours and fonts for your materials.' },
       { id: 'app-settings', label: 'App Customisation Settings', icon: Settings, path: '/account/settings', description: 'Personalise how B.Y.O.M looks and behaves.' },
     ],
   },
