@@ -39,6 +39,7 @@ export default function RateCard() {
   const role = isDJ ? RATE_ROLES.DJ : RATE_ROLES.INFLUENCER
   const roleLabel = isDJ ? ACCOUNT_TYPE_LABELS.dj : ACCOUNT_TYPE_LABELS.influencer
   const services = rateCard.services[role]
+  const hasServices = services.some((service) => service.title?.trim())
   const holder = {
     displayName: brandKit.displayName,
     roleLabel,
@@ -112,6 +113,7 @@ export default function RateCard() {
               <TextField
                 label="Terms"
                 value={rateCard.terms}
+                placeholder="e.g. 50% deposit secures the date. Balance due 7 days before the event."
                 onChange={(event) => updateRateCard({ terms: event.target.value })}
                 rows={3}
                 wide
@@ -122,13 +124,26 @@ export default function RateCard() {
           <GlassCard>
             <div className="mb-4 flex items-center justify-between gap-3">
               <h3 className="text-sm font-semibold text-white">{roleLabel} services</h3>
-              <button type="button" onClick={() => addRateService(role)} className={SMALL_BUTTON}>
-                <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                Add service
-              </button>
+              {services.length > 0 && (
+                <button type="button" onClick={() => addRateService(role)} className={SMALL_BUTTON}>
+                  <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  Add service
+                </button>
+              )}
             </div>
 
-            {services.length === 0 && <p className="text-sm text-zinc-500">No services yet. Add one to populate the card.</p>}
+            {services.length === 0 && (
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-white/10 px-6 py-10 text-center">
+                <p className="text-sm text-zinc-300">No rates yet</p>
+                <p className="max-w-sm text-xs text-zinc-500">
+                  Add the services you offer and your fees. Nothing is shown on your public card until you save a rate.
+                </p>
+                <button type="button" onClick={() => addRateService(role)} className={BUTTON_PRIMARY}>
+                  <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  Add Service / Rate
+                </button>
+              </div>
+            )}
 
             <div className="flex flex-col gap-4">
               {services.map((service, index) => (
@@ -137,12 +152,14 @@ export default function RateCard() {
                     <TextField
                       label="Service"
                       value={service.title}
+                      placeholder="e.g. Club / Bar Set (3 hrs)"
                       onChange={(event) => updateRateService(role, service.id, { title: event.target.value })}
                     />
                     <TextField
                       label={`Rate (${rateCard.currency === 'USD' ? 'USD' : 'ZAR'})`}
                       type="number"
-                      value={service.rate}
+                      value={service.rate || ''}
+                      placeholder={rateCard.currency === 'USD' ? 'e.g. 250' : 'e.g. R 4 500'}
                       onChange={(event) =>
                         updateRateService(role, service.id, { rate: Math.max(0, Number(event.target.value) || 0) })
                       }
@@ -150,6 +167,7 @@ export default function RateCard() {
                     <TextField
                       label="Deliverable"
                       value={service.deliverable}
+                      placeholder="e.g. Guest set or residency night"
                       onChange={(event) => updateRateService(role, service.id, { deliverable: event.target.value })}
                       wide
                     />
@@ -193,18 +211,18 @@ export default function RateCard() {
           <HoloRateCard card={rateCard} role={role} holder={holder} cardRef={cardRef} />
           <div className="flex flex-wrap gap-2">
             {settings.toggles.pdfExports && (
-              <button type="button" onClick={exportPdf} disabled={busy} className={BUTTON_PRIMARY}>
+              <button type="button" onClick={exportPdf} disabled={busy || !hasServices} className={BUTTON_PRIMARY}>
                 <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 Download PDF
               </button>
             )}
-            <button type="button" onClick={exportPng} disabled={busy} className={BUTTON_GHOST}>
+            <button type="button" onClick={exportPng} disabled={busy || !hasServices} className={BUTTON_GHOST}>
               <ImageIcon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               Download PNG
             </button>
             <span className="inline-flex items-center gap-1 self-center text-xs text-zinc-500">
               <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              Exports use the current finish and rates
+              {hasServices ? 'Exports use the current finish and rates' : 'Add at least one service to enable exports'}
             </span>
           </div>
         </div>

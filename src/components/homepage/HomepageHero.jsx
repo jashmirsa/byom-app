@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDownRight, ArrowRight, Camera, Compass, Mic2, Music2, Network } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, Camera, Mic2, Music2, Network } from 'lucide-react'
 import { useAppConfig } from '../../context/AppConfigContext'
 import AutoplayVideo from './AutoplayVideo'
 import HomepageLink, { ACCENT_BUTTON_PROPS } from './HomepageLink'
@@ -17,7 +17,6 @@ function DashboardPreview({ showcase }) {
       </div>
       <div className="mt-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3"><div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black"><Mic2 className="h-4 w-4 text-white" /></div><div className="min-w-0 flex-1"><p className="text-[10px] uppercase tracking-widest text-zinc-500">Live talent card</p><p className="mt-1 truncate text-sm font-medium text-white">{showcase.showcaseTalentTitle}</p></div><Link to="/card/byom" aria-label="Explore the official BYOM card" className="rounded-full border border-white/15 p-2 text-zinc-300 hover:bg-white/10"><ArrowRight className="h-4 w-4" /></Link></div>
     </div>
-    <div className="absolute -bottom-7 -left-3 hidden w-56 rotate-[4deg] rounded-2xl border border-white/10 bg-[#18181b]/95 p-3 shadow-xl sm:block"><div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10"><Compass className="h-4 w-4 text-white" /></span><div><p className="text-[10px] text-zinc-500">Official profile</p><p className="text-xs font-medium text-white">What is BYOM?</p></div></div></div>
   </div>
 }
 

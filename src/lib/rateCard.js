@@ -44,21 +44,11 @@ export function createDefaultRateCard() {
     finish: 'obsidian',
     label: 'Official Rate Card 2026',
     currency: 'ZAR',
-    validUntil: '2026-12-31',
-    terms: '50% deposit secures the date. Balance due 7 days before the event. Travel and accommodation billed separately beyond 100 km.',
+    validUntil: '',
+    terms: '',
     services: {
-      dj: [
-        { id: 'svc-dj-1', title: 'Club / Bar Set (3 hrs)', deliverable: 'Guest set or residency night', rate: 4500 },
-        { id: 'svc-dj-2', title: 'Private Event (4 hrs)', deliverable: 'Weddings, birthdays, corporate', rate: 6500 },
-        { id: 'svc-dj-3', title: 'Festival Slot (60 min)', deliverable: 'Main or secondary stage', rate: 12000 },
-        { id: 'svc-dj-4', title: 'Mix Production', deliverable: 'Studio-recorded mix with artwork', rate: 2500 },
-      ],
-      influencer: [
-        { id: 'svc-inf-1', title: 'Instagram Reel', deliverable: '1 reel, 2 stories, 30-day share', rate: 3500 },
-        { id: 'svc-inf-2', title: 'TikTok Creator Post', deliverable: '1 video with usage rights', rate: 2800 },
-        { id: 'svc-inf-3', title: 'Event Coverage', deliverable: 'Live content and 10 edited clips', rate: 7500 },
-        { id: 'svc-inf-4', title: 'Brand Ambassador (Monthly)', deliverable: '4 posts and 2 events', rate: 18000 },
-      ],
+      dj: [],
+      influencer: [],
     },
   }
 }

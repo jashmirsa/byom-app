@@ -39,7 +39,9 @@ export default function CardDownloads({ owner, media }) {
   }
   const fileBase = slugify(owner.brandKit.displayName) || 'artist'
 
-  if (!visibility.rateCardDownload) return null
+  // Nothing is shown publicly until the owner saves at least one titled service.
+  const hasRateItems = (rateCard?.services?.[role] ?? []).some((service) => service.title?.trim())
+  if (!visibility.rateCardDownload || !hasRateItems) return null
 
   const runAction = async (action, successMessage) => {
     setBusy(true)

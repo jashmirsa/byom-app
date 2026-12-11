@@ -135,51 +135,51 @@ export default function HolographicMemberCard({ user, isDJ, isVerified }) {
                 Open Card
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link to="/card/byom" className="inline-flex shrink-0 items-center rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-white/[0.06] hover:text-white">What is BYOM?</Link>
             </div>
           </div>
 
           {/* Desktop layout: unchanged row from 640px up */}
-          <div className="relative z-10 hidden items-center gap-6 p-6 sm:flex md:p-8">
-            <div className="shrink-0">{avatar('h-24 w-24 md:h-28 md:w-28', 'text-2xl')}</div>
+          <div className="relative z-10 hidden p-6 sm:block md:p-8">
+            <div className="flex items-center gap-6">
+              <div className="shrink-0">{avatar('h-24 w-24 md:h-28 md:w-28', 'text-2xl')}</div>
 
-            {/* Center content */}
-            <div className="min-w-0 flex-1">
-              {/* Greeting with verified badge */}
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-2xl font-bold text-white md:text-3xl truncate">
-                  {greeting}
-                </h2>
-                {isVerified && <VerifiedBadge className="h-5 w-5 shrink-0" />}
+              {/* Center content */}
+              <div className="min-w-0 flex-1">
+                {/* Greeting with verified badge */}
+                <div className="flex items-start gap-2">
+                  <h2 className="min-w-0 font-display text-2xl font-bold leading-tight text-white break-words lg:text-3xl">
+                    {greeting}
+                  </h2>
+                  {isVerified && <VerifiedBadge className="mt-1.5 h-5 w-5 shrink-0" />}
+                </div>
+
+                {/* Account type and location */}
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-300">
+                  <span className="whitespace-nowrap">
+                    Account type : <span className="font-medium text-white">{roleLabel}</span>
+                  </span>
+                  {location && (
+                    <>
+                      <span aria-hidden="true" className="text-zinc-500">•</span>
+                      <span>{location}</span>
+                    </>
+                  )}
+                </div>
+
+                {/* Status line */}
+                <p className="mt-3 text-sm text-zinc-400">Your talent card, bookings & revenue are live</p>
               </div>
 
-              {/* Account type and location */}
-              <div className="mt-2 flex items-center gap-3 text-sm text-zinc-300">
-                <span>
-                  Account type : <span className="font-medium text-white">{roleLabel}</span>
-                </span>
-                {location && (
-                  <>
-                    <span className="text-zinc-500">•</span>
-                    <span>{location}</span>
-                  </>
-                )}
+              {/* Right section - spotlight promo */}
+              <div className="w-64 shrink-0 xl:w-72">
+                <HeroHubCard promo={heroPromo} className="w-full" />
               </div>
-
-              {/* Status line */}
-              <p className="mt-3 text-sm text-zinc-400">Your talent card, bookings & revenue are live</p>
             </div>
 
-            {/* Right section - spotlight promo and Open Card button */}
-            <div className="flex shrink-0 flex-col items-end gap-3 md:gap-4">
-              <HeroHubCard promo={heroPromo} className="w-72" />
-
-              {/* Open Card button */}
-              <div className="mt-2 flex flex-wrap justify-end gap-2">
-                <QuickCopyLinks username={user?.username} />
-                <Link to="/overview/card-snapshot" className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-semibold text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/[0.09]">Open Card <ArrowRight className="h-4 w-4" /></Link>
-                <Link to="/card/byom" className="inline-flex items-center rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-white/[0.06] hover:text-white">What is BYOM?</Link>
-              </div>
+            {/* Action row */}
+            <div className="mt-6 flex flex-wrap items-center gap-2">
+              <QuickCopyLinks username={user?.username} />
+              <Link to="/overview/card-snapshot" className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-semibold text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/[0.09]">Open Card <ArrowRight className="h-4 w-4" /></Link>
             </div>
           </div>
       </article>

@@ -67,7 +67,6 @@ export default function CardProfile({ owner, upcomingCount, featuredMixes, roleL
         )}
 
         <div className="flex flex-wrap gap-2">
-            <Link to="/card/byom" className={BUTTON_GHOST}>What is BYOM?</Link>
             {cardVisibility.pressKit && hasPressLink && brandKit.username && (
               <Link to={`/epk/${encodeURIComponent(brandKit.username)}`} className={BUTTON_GHOST}>
                 Press kit
