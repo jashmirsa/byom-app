@@ -52,14 +52,19 @@ async function route(request: Request): Promise<Response> {
     .order('slug')
   if (listError) return json({ ok: false, error: 'Could not load plugins' }, 500)
 
-  // Paid plugins are only synced for callers holding an active license (plugin_licenses owner read policy).
-  const { data: licenses, error: licenseError } = await userClient
-    .from('plugin_licenses')
-    .select('plugin_id')
-    .eq('owner_user_id', userData.user.id)
-    .eq('status', 'active')
-  if (licenseError) return json({ ok: false, error: 'Could not load licenses' }, 500)
-  const licensedIds = new Set((licenses ?? []).map((license) => license.plugin_id))
+  // Paid plugins sync for callers holding an active license, matched by owner or by a confirmed purchase email.
+  // The service client is used because the owner-only RLS policy cannot see email matches.
+  const email = userData.user.email?.trim().toLowerCase() ?? ''
+  const serviceClient = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const licenseQuery = () => serviceClient.from('plugin_licenses').select('plugin_id').eq('status', 'active')
+  const byOwner = await licenseQuery().eq('owner_user_id', userData.user.id)
+  const byEmail = userData.user.email_confirmed_at && email
+    ? await licenseQuery().ilike('buyer_email', email.replace(/[\\%_]/g, (char) => `\\${char}`))
+    : { data: [], error: null }
+  if (byOwner.error || byEmail.error) return json({ ok: false, error: 'Could not load licenses' }, 500)
+  const licensedIds = new Set([...(byOwner.data ?? []), ...(byEmail.data ?? [])].map((license) => license.plugin_id))
 
   const plugins = []
   for (const row of (rows ?? []).filter((plugin) => plugin.pricing_type !== 'paid' || licensedIds.has(plugin.id))) {

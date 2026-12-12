@@ -9,7 +9,7 @@
 //   revoke_key             (admin) { license_id }
 //   claim_or_purchase      (user)  { plugin_id | slug, buyer_email? }
 //                                  free: active license + download; paid: pending order (admin confirms payment)
-//   activate_key           (user)  { serial_key, plugin_id? } binds an available key to the caller
+//   activate_key           (user)  { serial_key } binds an available key to the caller; the plugin is resolved from the key
 //   my_licenses            (user)  {}                         owned keys; claims keys bought with the caller's confirmed email
 //   submit_eft_request     (guest) { plugin_id, buyer_name, buyer_email, payment_reference, currency?, proof_path? }
 //                                  no sign-in needed; the amount comes from the plugin listing
@@ -396,8 +396,19 @@ async function handleClaimOrPurchase(input: Input, caller: Caller, service: Supa
   return licenseResponse(service, plugin, data as LicenseRow)
 }
 
+// Accepts keys typed with any case, spacing or missing hyphens. Rebuilds the PREFIX-XXXX-XXXX-XXXX-XXXX form
+// from the last 16 characters, since the prefix length varies by slug.
+function canonicalSerialKey(raw: string) {
+  const compact = raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  if (compact.length < 18) return raw.trim().toUpperCase()
+  const groups = compact.slice(-16).match(/.{4}/g) ?? []
+  return [compact.slice(0, -16), ...groups].join('-')
+}
+
+// Serial keys are looked up with the service client so RLS never hides an unclaimed key.
+// The plugin is resolved from the matched key, so the caller does not need to pass plugin_id.
 async function handleActivateKey(input: Input, caller: Caller, service: SupabaseClient) {
-  const serialKey = typeof input.serial_key === 'string' ? input.serial_key.trim().toUpperCase() : ''
+  const serialKey = canonicalSerialKey(typeof input.serial_key === 'string' ? input.serial_key : '')
   if (!SERIAL_KEY_PATTERN.test(serialKey)) return errorResponse('Enter a valid serial key, for example BYODJ-XXXX-XXXX-XXXX-XXXX.', 400)
 
   const { data: found, error: findError } = await service
@@ -410,24 +421,25 @@ async function handleActivateKey(input: Input, caller: Caller, service: Supabase
 
   const license = found as LicenseRow
   if (license.status === 'revoked') return errorResponse('This serial key has been revoked.', 403)
-  if (typeof input.plugin_id === 'string' && input.plugin_id !== license.plugin_id) {
-    return errorResponse('This serial key belongs to a different plugin.', 422)
+  if (license.owner_user_id && license.owner_user_id !== caller.userId) {
+    return errorResponse('This serial key is already activated on another account.', 409)
   }
 
   const plugin = await loadPluginById(service, license.plugin_id)
   if (!plugin || !plugin.is_enabled) return errorResponse('This plugin is not available right now.', 409)
-
-  if (license.owner_user_id && license.owner_user_id !== caller.userId) {
-    return errorResponse('This serial key is already activated on another account.', 409)
-  }
   if (license.status === 'active') return licenseResponse(service, plugin, license)
 
-  // Conditional update: only an unbound 'available' key can be claimed, so concurrent requests cannot both win.
+  // Conditional update: only a key that is unbound or already bound to this caller can be claimed, so concurrent requests cannot both win.
   const { data: activated, error: activateError } = await service
     .from('plugin_licenses')
-    .update({ status: 'active', owner_user_id: caller.userId, activated_at: new Date().toISOString() })
+    .update({
+      status: 'active',
+      owner_user_id: caller.userId,
+      buyer_email: caller.email,
+      activated_at: new Date().toISOString(),
+    })
     .eq('id', license.id)
-    .eq('status', 'available')
+    .neq('status', 'revoked')
     .or(`owner_user_id.is.null,owner_user_id.eq.${caller.userId}`)
     .select(LICENSE_COLUMNS)
     .maybeSingle()
