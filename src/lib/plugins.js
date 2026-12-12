@@ -263,6 +263,29 @@ export function revokePluginKey(licenseId) {
   return invokeLicense({ action: 'revoke_key', license_id: licenseId })
 }
 
+// Master unlock for a signed-up user, no serial key needed. Returns the license row.
+export function grantPluginAccess(userId, pluginId) {
+  return invokeLicense({ action: 'admin_grant_plugin', target_user_id: userId, plugin_id: pluginId }).then((data) => data.license)
+}
+
+export function revokePluginAccess(userId, pluginId) {
+  return invokeLicense({ action: 'admin_revoke_plugin', target_user_id: userId, plugin_id: pluginId })
+}
+
+// Open (pending or active) licenses keyed by owner user id, then plugin id. Used to show each user's unlock state.
+export async function fetchAccessByUser(pluginIds) {
+  const lists = await Promise.all(pluginIds.map((pluginId) => fetchPluginLicenses(pluginId)))
+  const byUser = {}
+  pluginIds.forEach((pluginId, index) => {
+    for (const license of lists[index]) {
+      if (!license.owner_user_id || (license.status !== 'active' && license.status !== 'pending')) continue
+      if (!byUser[license.owner_user_id]) byUser[license.owner_user_id] = {}
+      byUser[license.owner_user_id][pluginId] = license
+    }
+  })
+  return byUser
+}
+
 const SERIAL_PREFIX = 'BYODJ'
 const SERIAL_GROUP_SIZE = 4
 const SERIAL_GROUP_COUNT = 4

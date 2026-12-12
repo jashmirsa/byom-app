@@ -7,6 +7,8 @@
 //   list_licenses          (admin) { plugin_id }              keys with owner and status
 //   confirm_order          (admin) { license_id }             pending paid order -> active key
 //   revoke_key             (admin) { license_id }
+//   admin_grant_plugin     (admin) { target_user_id, plugin_id } unlocks a signed-up user without a serial key
+//   admin_revoke_plugin    (admin) { target_user_id, plugin_id } revokes that user's open license
 //   claim_or_purchase      (user)  { plugin_id | slug, buyer_email? }
 //                                  free: active license + download; paid: pending order (admin confirms payment)
 //   activate_key           (user)  { serial_key } binds an available key to the caller; the plugin is resolved from the key
@@ -819,11 +821,92 @@ async function handleRejectEftRequest(input: Input, _caller: Caller, service: Su
   return json({ ok: true, request: publicPurchase(data as unknown as PurchaseRow) })
 }
 
+// Admin unlock for a signed-up user, without a serial key. Reuses the user's open license when there is one.
+async function handleAdminGrantPlugin(input: Input, _caller: Caller, service: SupabaseClient) {
+  if (typeof input.target_user_id !== 'string' || !UUID_PATTERN.test(input.target_user_id)) return errorResponse('target_user_id is required.', 400)
+  if (typeof input.plugin_id !== 'string' || !UUID_PATTERN.test(input.plugin_id)) return errorResponse('plugin_id is required.', 400)
+  const plugin = await loadPluginById(service, input.plugin_id)
+  if (!plugin) return errorResponse('Plugin not found', 404)
+  const { data: targetData, error: targetError } = await service.auth.admin.getUserById(input.target_user_id)
+  if (targetError || !targetData.user) return errorResponse('User not found', 404)
+  const target = targetData.user
+  const email = (target.email ?? '').trim().toLowerCase()
+
+  const open = await openLicenseFor(service, plugin.id, target.id)
+  if (open?.status === 'active') return json({ ok: true, status: 'active', plugin: publicPlugin(plugin), license: publicLicense(open) })
+
+  const activatedAt = new Date().toISOString()
+  let license: LicenseRow | null = null
+  if (open) {
+    // A pending order has no key yet, and an active license needs one, so the grant issues a key here.
+    const { data, error } = await service
+      .from('plugin_licenses')
+      .update({
+        status: 'active',
+        owner_user_id: target.id,
+        serial_key: generateSerialKey(keyPrefix(plugin.slug)),
+        activated_at: activatedAt,
+      })
+      .eq('id', open.id)
+      .eq('status', 'pending')
+      .select(LICENSE_COLUMNS)
+      .maybeSingle()
+    if (error || !data) return errorResponse('Could not unlock the plugin for this user.', 500)
+    license = data as LicenseRow
+  } else {
+    const result = await insertWithSerialKeys(service, keyPrefix(plugin.slug), [
+      { plugin_id: plugin.id, status: 'active', owner_user_id: target.id, buyer_email: email, activated_at: activatedAt },
+    ])
+    if (!result.ok) {
+      console.error('admin_grant_plugin failed', { pluginId: plugin.id, error: errorMessage(result.error) })
+      return errorResponse('Could not unlock the plugin for this user.', 500)
+    }
+    license = result.licenses[0]
+  }
+
+  await insertNotification(service, {
+    user_id: target.id,
+    category: 'system',
+    title: `${plugin.name} has been unlocked`,
+    body: `An admin unlocked ${plugin.name} for your account. It installs automatically in the BYOM desktop app.`,
+    payload: {
+      sender: OFFICIAL_SENDER,
+      category: 'Plugins',
+      audience: 'user',
+      kind: 'plugin:unlocked',
+      plugin_id: plugin.id,
+      plugin_slug: plugin.slug,
+      license_id: license.id,
+      route: '/plugins/hub',
+    },
+  })
+  return json({ ok: true, status: 'active', plugin: publicPlugin(plugin), license: publicLicense(license) })
+}
+
+// Revokes the user's open license for a plugin. The row is kept with status 'revoked', so sync and activation stop serving it.
+async function handleAdminRevokePlugin(input: Input, _caller: Caller, service: SupabaseClient) {
+  if (typeof input.target_user_id !== 'string' || !UUID_PATTERN.test(input.target_user_id)) return errorResponse('target_user_id is required.', 400)
+  if (typeof input.plugin_id !== 'string' || !UUID_PATTERN.test(input.plugin_id)) return errorResponse('plugin_id is required.', 400)
+  const { data, error } = await service
+    .from('plugin_licenses')
+    .update({ status: 'revoked' })
+    .eq('plugin_id', input.plugin_id)
+    .eq('owner_user_id', input.target_user_id)
+    .in('status', ['pending', 'active'])
+    .select(LICENSE_COLUMNS)
+    .maybeSingle()
+  if (error) return errorResponse('Could not revoke the plugin.', 500)
+  if (!data) return errorResponse('This user has no active access to revoke.', 404)
+  return json({ ok: true, license: publicLicense(data as LicenseRow) })
+}
+
 const ADMIN_ACTIONS: Record<string, Handler> = {
   generate_keys: handleGenerateKeys,
   list_licenses: handleListLicenses,
   confirm_order: handleConfirmOrder,
   revoke_key: handleRevokeKey,
+  admin_grant_plugin: handleAdminGrantPlugin,
+  admin_revoke_plugin: handleAdminRevokePlugin,
   list_purchase_requests: handleListPurchaseRequests,
   approve_eft_request: handleApproveEftRequest,
   reject_eft_request: handleRejectEftRequest,

@@ -16,6 +16,7 @@ import { ACCOUNT_TYPE_LABELS } from '../../lib/accountLabels'
 import { useCardMedia } from '../../lib/publicCard'
 import { hasPressKitContent } from '../../lib/mediaRows'
 import { fetchDjPrepStatuses, toggleDjPrepAccess } from '../../lib/djAdminUnlock'
+import { usePluginAccess } from './usePluginAccess'
 
 const FILTERS = [
   { value: 'all', label: 'All' },
@@ -42,6 +43,7 @@ export default function UserManagement() {
   const [editingId, setEditingId] = useState(null)
   const [djUnlocks, setDjUnlocks] = useState({})
   const [togglingDjId, setTogglingDjId] = useState(null)
+  const pluginAccess = usePluginAccess()
 
   useEffect(() => {
     let cancelled = false
@@ -187,6 +189,24 @@ export default function UserManagement() {
                         )}
                         {djUnlocks[user.id] === true ? 'DJ Active (Deactivate)' : 'Activate DJ'}
                       </button>
+                      {pluginAccess.plugins.map((plugin) => {
+                        const name = plugin.manifest_json?.name ?? plugin.name
+                        const unlocked = pluginAccess.isUnlocked(user.id, plugin.id)
+                        const busy = pluginAccess.busyKey === `${user.id}:${plugin.id}`
+                        return (
+                          <button
+                            key={plugin.id}
+                            type="button"
+                            onClick={() => pluginAccess.toggle(user.id, plugin)}
+                            disabled={busy}
+                            aria-pressed={unlocked}
+                            title={`${unlocked ? 'Revoke' : 'Master unlock'} ${name} for this user`}
+                            className={unlocked ? 'rounded-lg border border-emerald-300/40 bg-emerald-400/10 px-2.5 py-1 text-xs text-emerald-200 transition hover:bg-emerald-400/20 disabled:opacity-40' : `${SMALL_BUTTON} disabled:opacity-40`}
+                          >
+                            {unlocked ? `Revoke ${name}` : `Unlock ${name}`}
+                          </button>
+                        )
+                      })}
                       {user.status === STATUSES.PENDING && (
                         <>
                           <button type="button" onClick={() => { approveUser(user.id); notify(`${user.brandKit?.displayName} approved`) }} className={SMALL_BUTTON}>

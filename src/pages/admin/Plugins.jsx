@@ -18,10 +18,12 @@ import PluginEftSettingsPanel from './PluginEftSettingsPanel'
 import PluginPurchaseRequestsPanel from './PluginPurchaseRequestsPanel'
 import PluginSerialKeysModal from './PluginSerialKeysModal'
 import PluginStorefrontModal from './PluginStorefrontModal'
+import PluginUserAccessPanel from './PluginUserAccessPanel'
 
 const PLATFORM_LABELS = { 'desktop-only': 'Desktop only', all: 'All platforms' }
 const TABS = [
   { id: 'plugins', label: 'Plugins' },
+  { id: 'access', label: 'User Access' },
   { id: 'eft', label: 'EFT Bank Details' },
   { id: 'requests', label: 'Purchase Requests' },
 ]
@@ -162,6 +164,8 @@ export default function Plugins() {
           )
         })}
       </nav>
+
+      {tab === 'access' && <PluginUserAccessPanel />}
 
       {tab === 'eft' && (
         <section className="glass rounded-2xl p-6">

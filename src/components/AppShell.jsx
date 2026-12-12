@@ -247,7 +247,10 @@ export default function AppShell() {
               : 'mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-12'
           }
         >
-          {!isPluginRoute && <GlobalBackButtonSlot className={hideTopGlassBar ? 'md:pl-12 lg:pl-0' : ''} />}
+          {/* Plugin routes get a non-overlapping toolbar row above the full-bleed iframe instead of a floating fixed pill. */}
+          <GlobalBackButtonSlot
+            className={`${isPluginRoute ? 'flex shrink-0 gap-2 px-3 pt-3' : ''} ${hideTopGlassBar ? 'md:pl-12 lg:pl-0' : ''}`}
+          />
           <Outlet />
         </main>
 
