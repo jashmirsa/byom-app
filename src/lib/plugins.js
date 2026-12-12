@@ -30,11 +30,17 @@ function refreshOnce() {
   return inflightRefresh
 }
 
+const SIGN_IN_AGAIN = 'Please sign out and sign back in to refresh your session.'
+
 // Sends the access token explicitly. Signed-out visitors get no header and the anon key is used, which the guest actions accept.
-async function authOptions() {
+// required: true makes a missing session an explicit sign-in error instead of an anonymous request.
+async function authOptions({ required = false } = {}) {
   const { data } = await supabase.auth.getSession()
   const session = data.session
-  if (!session) return {}
+  if (!session) {
+    if (required) throw new Error(SIGN_IN_AGAIN)
+    return {}
+  }
 
   const expiresSoon = !session.expires_at || session.expires_at * 1000 - Date.now() < TOKEN_REFRESH_WINDOW_MS
   if (!expiresSoon) return { headers: { Authorization: `Bearer ${session.access_token}` } }
@@ -43,8 +49,9 @@ async function authOptions() {
   const token = refreshed?.session?.access_token
   if (token) return { headers: { Authorization: `Bearer ${token}` } }
   if (session.expires_at * 1000 > Date.now()) return { headers: { Authorization: `Bearer ${session.access_token}` } }
-  throw new Error(error?.message ? `Your session expired. Sign in again. (${error.message})` : 'Your session expired. Sign in again.')
+  throw new Error(error?.message ? `${SIGN_IN_AGAIN} (${error.message})` : SIGN_IN_AGAIN)
 }
+
 
 // supabase-js hides the function's JSON error behind error.context; surface the message the function returned.
 async function invokeError(error) {
@@ -190,9 +197,12 @@ export async function uploadPluginMedia(file, slug, kind) {
   return supabase.storage.from(PLUGIN_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl
 }
 
-// Licensing actions. The plugins-license function checks the caller's role itself.
+// Licensing actions. The plugins-license function checks the caller's role itself. Only the guest EFT submission works signed out.
+const GUEST_LICENSE_ACTIONS = new Set(['submit_eft_request'])
+
 async function invokeLicense(body) {
-  const { data, error } = await supabase.functions.invoke('plugins-license', { ...(await authOptions()), body })
+  const required = !GUEST_LICENSE_ACTIONS.has(body?.action)
+  const { data, error } = await supabase.functions.invoke('plugins-license', { ...(await authOptions({ required })), body })
   if (error) throw await invokeError(error)
   if (!data?.ok) throw new Error(data?.error || 'Plugin license request failed.')
   return data

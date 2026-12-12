@@ -141,13 +141,15 @@ function serviceClientFor() {
 
 // Verifies the caller's JWT and returns a client that runs as the caller.
 async function authenticate(request: Request): Promise<{ ok: true; caller: Caller } | { ok: false; response: Response }> {
-  const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
-  if (!token) return { ok: false, response: errorResponse('Missing authorization token', 401) }
+  const authHeader = request.headers.get('Authorization') || request.headers.get('authorization') || ''
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim()
+  if (!token) return { ok: false, response: errorResponse('Missing Authorization Bearer token', 401) }
 
   const client = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   })
+  // The token is passed explicitly: getUser() with no argument reads a stored session, which a server client never has.
   const { data, error } = await client.auth.getUser(token)
   if (error || !data.user) return { ok: false, response: errorResponse(`Invalid or expired session: ${error?.message || 'missing user'}`, 401) }
   return {
