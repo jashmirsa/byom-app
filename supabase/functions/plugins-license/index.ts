@@ -149,7 +149,7 @@ async function authenticate(request: Request): Promise<{ ok: true; caller: Calle
     auth: { persistSession: false, autoRefreshToken: false },
   })
   const { data, error } = await client.auth.getUser(token)
-  if (error || !data.user) return { ok: false, response: errorResponse('Invalid or expired session', 401) }
+  if (error || !data.user) return { ok: false, response: errorResponse(`Invalid or expired session: ${error?.message || 'missing user'}`, 401) }
   return {
     ok: true,
     caller: { userId: data.user.id, email: data.user.email ?? '', emailConfirmed: Boolean(data.user.email_confirmed_at), client },

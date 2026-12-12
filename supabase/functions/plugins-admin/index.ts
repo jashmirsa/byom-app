@@ -84,7 +84,7 @@ async function requireAdmin(request: Request): Promise<{ ok: true; userId: strin
     auth: { persistSession: false, autoRefreshToken: false },
   })
   const { data: userData, error: authError } = await userClient.auth.getUser(token)
-  if (authError || !userData.user) return { ok: false, response: errorResponse('Invalid or expired session', 401) }
+  if (authError || !userData.user) return { ok: false, response: errorResponse(`Invalid or expired session: ${authError?.message || 'missing user'}`, 401) }
 
   const { data: isAdmin, error: adminError } = await userClient.rpc('is_admin')
   if (adminError) return { ok: false, response: errorResponse('Could not verify admin access', 500) }

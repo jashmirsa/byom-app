@@ -198,6 +198,73 @@ async function invokeLicense(body) {
   return data
 }
 
+// Auth failures from plugins-license (or the session check) fall back to the admin's own authenticated table access.
+// plugin_licenses has an admin-only write policy (is_admin()), so the same session passes RLS when the JWT is valid.
+const AUTH_ERROR_PATTERN = /Invalid or expired session|Missing authorization|session expired/i
+
+async function withDirectFallback(edgeCall, directCall) {
+  try {
+    return await edgeCall()
+  } catch (error) {
+    if (!AUTH_ERROR_PATTERN.test(error?.message ?? '')) throw error
+    return directCall()
+  }
+}
+
+const LICENSE_COLUMNS = 'id, plugin_id, serial_key, status, owner_user_id, buyer_email, activated_at, created_at'
+const SERIAL_KEY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+// Same key shape as plugins-license: PREFIX-XXXX-XXXX-XXXX-XXXX.
+function generateSerialKeyLocally(slug) {
+  const prefix = slug.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 8)
+  const segment = () =>
+    Array.from(crypto.getRandomValues(new Uint8Array(4)), (byte) => SERIAL_KEY_ALPHABET[byte % SERIAL_KEY_ALPHABET.length]).join('')
+  return [prefix.length >= 2 ? prefix : 'BYOM', segment(), segment(), segment(), segment()].join('-')
+}
+
+async function directGrantPluginAccess(userId, pluginId) {
+  const { data: plugin, error: pluginError } = await supabase.from('plugins').select('id, slug').eq('id', pluginId).maybeSingle()
+  if (pluginError) throw pluginError
+  if (!plugin) throw new Error('Plugin not found')
+
+  const { data: open, error: openError } = await supabase
+    .from('plugin_licenses')
+    .select(LICENSE_COLUMNS)
+    .eq('plugin_id', pluginId)
+    .eq('owner_user_id', userId)
+    .in('status', ['pending', 'active'])
+    .maybeSingle()
+  if (openError) throw openError
+  if (open?.status === 'active') return open
+
+  const activatedAt = new Date().toISOString()
+  const serialKey = generateSerialKeyLocally(plugin.slug)
+  const query = open
+    ? supabase
+        .from('plugin_licenses')
+        .update({ status: 'active', owner_user_id: userId, serial_key: serialKey, activated_at: activatedAt })
+        .eq('id', open.id)
+        .eq('status', 'pending')
+    : supabase.from('plugin_licenses').insert({ plugin_id: pluginId, status: 'active', owner_user_id: userId, serial_key: serialKey, activated_at: activatedAt })
+  const { data, error } = await query.select(LICENSE_COLUMNS).single()
+  if (error) throw new Error(`Could not unlock the plugin for this user: ${error.message}`)
+  return data
+}
+
+async function directRevokePluginAccess(userId, pluginId) {
+  const { data, error } = await supabase
+    .from('plugin_licenses')
+    .update({ status: 'revoked' })
+    .eq('plugin_id', pluginId)
+    .eq('owner_user_id', userId)
+    .in('status', ['pending', 'active'])
+    .select(LICENSE_COLUMNS)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new Error('This user has no active access to revoke.')
+  return { ok: true, license: data }
+}
+
 // Guest checkout: no sign-in required. Proof is uploaded first with uploadPaymentProof and passed as proofPath.
 export function submitEftRequest({ pluginId, buyerName, buyerEmail, paymentReference, currency, proofPath }) {
   return invokeLicense({
@@ -285,11 +352,17 @@ export function revokePluginKey(licenseId) {
 
 // Master unlock for a signed-up user, no serial key needed. Returns the license row.
 export function grantPluginAccess(userId, pluginId) {
-  return invokeLicense({ action: 'admin_grant_plugin', target_user_id: userId, plugin_id: pluginId }).then((data) => data.license)
+  return withDirectFallback(
+    () => invokeLicense({ action: 'admin_grant_plugin', target_user_id: userId, plugin_id: pluginId }).then((data) => data.license),
+    () => directGrantPluginAccess(userId, pluginId),
+  )
 }
 
 export function revokePluginAccess(userId, pluginId) {
-  return invokeLicense({ action: 'admin_revoke_plugin', target_user_id: userId, plugin_id: pluginId })
+  return withDirectFallback(
+    () => invokeLicense({ action: 'admin_revoke_plugin', target_user_id: userId, plugin_id: pluginId }),
+    () => directRevokePluginAccess(userId, pluginId),
+  )
 }
 
 // Open (pending or active) licenses keyed by owner user id, then plugin id. Used to show each user's unlock state.
