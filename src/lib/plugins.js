@@ -16,14 +16,34 @@ const PLUGIN_MEDIA_BUCKET = 'plugin-media'
 const PLUGIN_MEDIA_MAX_BYTES = 2 * 1024 * 1024
 const PLUGIN_MEDIA_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' }
 
-// Refreshes the session and sends its access token explicitly, so a stale token never reaches the functions.
-// Signed-out visitors get no header and the anon key is used, which the guest actions accept.
+// Refresh-token rotation means parallel refreshSession() calls invalidate each other, so refreshes are
+// only attempted near expiry and share one in-flight request.
+const TOKEN_REFRESH_WINDOW_MS = 60 * 1000
+let inflightRefresh = null
+
+function refreshOnce() {
+  if (!inflightRefresh) {
+    inflightRefresh = supabase.auth.refreshSession().finally(() => {
+      inflightRefresh = null
+    })
+  }
+  return inflightRefresh
+}
+
+// Sends the access token explicitly. Signed-out visitors get no header and the anon key is used, which the guest actions accept.
 async function authOptions() {
   const { data } = await supabase.auth.getSession()
-  if (!data.session) return {}
-  const { data: refreshed } = await supabase.auth.refreshSession().catch(() => ({ data: null }))
-  const token = refreshed?.session?.access_token ?? data.session.access_token
-  return { headers: { Authorization: `Bearer ${token}` } }
+  const session = data.session
+  if (!session) return {}
+
+  const expiresSoon = !session.expires_at || session.expires_at * 1000 - Date.now() < TOKEN_REFRESH_WINDOW_MS
+  if (!expiresSoon) return { headers: { Authorization: `Bearer ${session.access_token}` } }
+
+  const { data: refreshed, error } = await refreshOnce().catch((err) => ({ data: null, error: err }))
+  const token = refreshed?.session?.access_token
+  if (token) return { headers: { Authorization: `Bearer ${token}` } }
+  if (session.expires_at * 1000 > Date.now()) return { headers: { Authorization: `Bearer ${session.access_token}` } }
+  throw new Error(error?.message ? `Your session expired. Sign in again. (${error.message})` : 'Your session expired. Sign in again.')
 }
 
 // supabase-js hides the function's JSON error behind error.context; surface the message the function returned.

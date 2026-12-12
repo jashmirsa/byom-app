@@ -244,7 +244,7 @@ export default function AppShell() {
           className={
             isPluginRoute
               ? 'flex min-h-0 w-full min-w-0 flex-1 flex-col p-0'
-              : 'mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-12'
+              : `mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 ${isDesktopApp ? 'pt-[3.75rem]' : 'pt-6'} pb-28 md:px-8 md:pb-12`
           }
         >
           {/* Plugin routes get a non-overlapping toolbar row above the full-bleed iframe instead of a floating fixed pill. */}
