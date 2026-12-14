@@ -30,6 +30,7 @@ import { createGuestlistEntry,
   markBinContactsInvited,
   markGuestlistEntriesSent,
   MAX_PLUS_ONES,
+  normaliseEmail,
   PASS_TIERS,
   resolvePassStyle,
   saveGuestToBin,
@@ -119,6 +120,10 @@ export default function AddGuestlist() {
     submit.preventDefault()
     if (!gig) return setMessage({ tone: 'error', text: 'Select a gig first.' })
     if (!form.guestName.trim()) return setMessage({ tone: 'error', text: 'Guest name is required.' })
+    const email = normaliseEmail(form.guestEmail)
+    if (email && roster.some((entry) => normaliseEmail(entry.guestEmail) === email)) {
+      return setMessage({ tone: 'error', text: `${email} is already on this gig's guestlist.` })
+    }
     setSaving(true)
     setMessage(null)
     try {
@@ -146,7 +151,7 @@ export default function AddGuestlist() {
     try {
       const saved = await saveGuestToBin(
         userId,
-        { fullName: entry.guestName, email: entry.guestEmail, phone: entry.guestPhone, passTier: entry.passTier },
+        { fullName: entry.guestName, email: entry.guestEmail, phone: entry.guestPhone, passTier: entry.passTier, plusOnes: entry.plusOnes },
         bin,
       )
       setBin((current) => upsertBin(current, saved))
@@ -160,7 +165,7 @@ export default function AddGuestlist() {
       guestName: contact.fullName,
       guestEmail: contact.email,
       guestPhone: contact.phone,
-      plusOnes: 0,
+      plusOnes: contact.defaultPlusOnes ?? 0,
       passTier: contact.defaultTier,
     })
   }
@@ -180,7 +185,7 @@ export default function AddGuestlist() {
           guestName: contact.fullName,
           guestEmail: contact.email,
           guestPhone: contact.phone,
-          plusOnes: 0,
+          plusOnes: contact.defaultPlusOnes ?? 0,
           passTier: contact.defaultTier,
           venueLogoUrl,
         })

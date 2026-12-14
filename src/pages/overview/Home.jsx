@@ -123,7 +123,7 @@ export default function Home() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <GlassCard className="min-w-0 animate-fade-up animation-delay-100 xl:col-span-7">
+        <GlassCard className="h-fit min-w-0 self-start animate-fade-up animation-delay-100 xl:col-span-7">
 
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium text-white">

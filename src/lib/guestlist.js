@@ -15,6 +15,8 @@ const PASS_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const PASS_CODE_LENGTH = 10
 const UNIQUE_VIOLATION = '23505'
 const MAX_CODE_ATTEMPTS = 5
+const ROSTER_EMAIL_INDEX = 'guestlist_entries_gig_email_key'
+const BIN_EMAIL_INDEX = 'guestlist_contacts_user_email_key'
 
 export const MERGE_TAGS = ['guest_name', 'event_name', 'venue', 'date', 'set_time']
 
@@ -153,7 +155,7 @@ export async function createGuestlistEntry(userId, gigId, fields) {
         user_id: userId,
         gig_id: gigId,
         guest_name: fields.guestName,
-        guest_email: fields.guestEmail,
+        guest_email: normaliseEmail(fields.guestEmail),
         guest_phone: fields.guestPhone,
         plus_ones: fields.plusOnes,
         pass_tier: fields.passTier,
@@ -165,6 +167,7 @@ export async function createGuestlistEntry(userId, gigId, fields) {
       .single()
     if (!error) return fromEntryRow(data)
     if (error.code !== UNIQUE_VIOLATION) throw new Error(errorMessage(error))
+    if (String(error.message).includes(ROSTER_EMAIL_INDEX)) throw new Error("That guest is already on this gig's guestlist.")
     lastError = error
   }
   throw new Error(errorMessage(lastError))
@@ -232,6 +235,15 @@ export async function saveGuestlistPassOverride(userId, override) {
 // ---- Guestlist Bin: saved guest directory ----
 
 const normalise = (value) => String(value ?? '').trim().toLowerCase()
+// Emails are stored and compared in one form so a guest never gets a second profile.
+export const normaliseEmail = normalise
+
+const clampPlusOnes = (value) => Math.min(MAX_PLUS_ONES, Math.max(0, Number(value) || 0))
+
+// Unique-index violations get a readable message; other errors keep their usual text.
+function duplicateSafeMessage(error, constraint, message) {
+  return error?.code === UNIQUE_VIOLATION && String(error.message).includes(constraint) ? message : errorMessage(error)
+}
 
 // Unknown or legacy tier strings fall back to Guestlist so a bin row always maps to a valid pass tier.
 export function normaliseTier(tier) {
@@ -242,12 +254,25 @@ function fromBinRow(row) {
   return {
     id: row.id,
     fullName: row.full_name ?? '',
-    email: row.email ?? '',
+    email: normaliseEmail(row.email),
     phone: row.phone_handle ?? '',
     defaultTier: normaliseTier(row.default_tier),
+    defaultPlusOnes: clampPlusOnes(row.default_plus_ones),
     notes: row.notes ?? '',
     lastInvitedAt: row.last_invited_at ?? null,
   }
+}
+
+// Keeps the first saved contact per email. Guests without an email are never merged.
+export function dedupeBinByEmail(contacts) {
+  const seen = new Set()
+  return contacts.filter((contact) => {
+    const email = normaliseEmail(contact.email)
+    if (!email) return true
+    if (seen.has(email)) return false
+    seen.add(email)
+    return true
+  })
 }
 
 // Email is the identity when present; a guest without an email is matched by name among other email-less guests.
@@ -272,23 +297,36 @@ export async function fetchGuestlistBin(userId) {
     .eq('user_id', userId)
     .order('full_name', { ascending: true })
   if (error) throw new Error(errorMessage(error))
-  return (data ?? []).map(fromBinRow)
+  return dedupeBinByEmail((data ?? []).map(fromBinRow))
 }
 
-// Adds a guest to the bin, or refreshes the matching contact. Blank fields keep the saved value.
+async function findContactByEmail(userId, email) {
+  const { data, error } = await supabase
+    .from('guestlist_contacts')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('email', email)
+    .maybeSingle()
+  if (error) throw new Error(errorMessage(error))
+  return data ? fromBinRow(data) : null
+}
+
+// Upserts by normalised email, looked up in the database so stale local state cannot create a duplicate. Blank phone keeps the saved value.
 export async function saveGuestToBin(userId, guest, bin) {
-  const match = findBinMatch(bin, guest)
+  const email = normaliseEmail(guest.email)
+  const match = email ? await findContactByEmail(userId, email) : findBinMatch(bin, guest)
   const fields = {
     full_name: guest.fullName.trim(),
-    email: guest.email.trim() || match?.email || '',
+    email,
     phone_handle: guest.phone.trim() || match?.phone || '',
     default_tier: normaliseTier(guest.passTier),
+    default_plus_ones: clampPlusOnes(guest.plusOnes),
   }
   const query = match
     ? supabase.from('guestlist_contacts').update(fields).eq('id', match.id)
     : supabase.from('guestlist_contacts').insert({ ...fields, user_id: userId })
   const { data, error } = await query.select('*').single()
-  if (error) throw new Error(errorMessage(error))
+  if (error) throw new Error(duplicateSafeMessage(error, BIN_EMAIL_INDEX, 'That email is already saved in your Guestlist Bin.'))
   return fromBinRow(data)
 }
 
@@ -297,15 +335,16 @@ export async function updateGuestlistContact(contactId, fields) {
     .from('guestlist_contacts')
     .update({
       full_name: fields.fullName.trim(),
-      email: fields.email.trim(),
+      email: normaliseEmail(fields.email),
       phone_handle: fields.phone.trim(),
       default_tier: normaliseTier(fields.defaultTier),
+      default_plus_ones: clampPlusOnes(fields.defaultPlusOnes),
       notes: fields.notes.trim(),
     })
     .eq('id', contactId)
     .select('*')
     .single()
-  if (error) throw new Error(errorMessage(error))
+  if (error) throw new Error(duplicateSafeMessage(error, BIN_EMAIL_INDEX, 'Another saved guest already uses that email.'))
   return fromBinRow(data)
 }
 

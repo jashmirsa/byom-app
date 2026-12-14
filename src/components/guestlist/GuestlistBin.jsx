@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Check, Pencil, Save, Search, UserPlus, X } from 'lucide-react'
 import DeleteButton from '../DeleteButton'
 import { BUTTON_GHOST, BUTTON_PRIMARY, FIELD_INPUT } from '../../lib/classes'
-import { isOnRoster, PASS_TIERS } from '../../lib/guestlist'
+import { dedupeBinByEmail, isOnRoster, PASS_TIERS } from '../../lib/guestlist'
 
 function matchesSearch(contact, query) {
   const needle = query.trim().toLowerCase()
@@ -15,7 +15,8 @@ export function GuestlistQuickPick({ bin, roster, onPick, onAddSelected, busy = 
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState([])
 
-  const visible = useMemo(() => bin.filter((contact) => matchesSearch(contact, query)), [bin, query])
+  const savedGuests = useMemo(() => dedupeBinByEmail(bin), [bin])
+  const visible = useMemo(() => savedGuests.filter((contact) => matchesSearch(contact, query)), [savedGuests, query])
   const selectable = selected.filter((id) => {
     const contact = bin.find((item) => item.id === id)
     return contact && !isOnRoster(contact, roster)
@@ -31,7 +32,7 @@ export function GuestlistQuickPick({ bin, roster, onPick, onAddSelected, busy = 
     setSelected([])
   }
 
-  if (!bin.length) {
+  if (!savedGuests.length) {
     return (
       <p className="rounded-xl border border-dashed border-white/15 px-4 py-3 text-xs text-zinc-400">
         Your Guestlist Bin is empty. Guests you add are saved here automatically.
@@ -43,7 +44,7 @@ export function GuestlistQuickPick({ bin, roster, onPick, onAddSelected, busy = 
     <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">Quick pick from Guestlist Bin</span>
-        <span className="text-[11px] text-zinc-500">{bin.length} saved</span>
+        <span className="text-[11px] text-zinc-500">{savedGuests.length} saved</span>
       </div>
 
       <label className="relative block">
@@ -121,6 +122,7 @@ export function GuestlistBinManager({ bin, onSave, onDelete }) {
       email: contact.email,
       phone: contact.phone,
       defaultTier: contact.defaultTier,
+      defaultPlusOnes: contact.defaultPlusOnes,
       notes: contact.notes,
     })
   }
@@ -189,6 +191,7 @@ export function GuestlistBinManager({ bin, onSave, onDelete }) {
                         <option key={tier} value={tier}>{tier}</option>
                       ))}
                     </select>
+                    <input type="number" min="0" max={20} className={FIELD_INPUT} value={draft.defaultPlusOnes} onChange={updateDraft('defaultPlusOnes')} placeholder="Default +1s" aria-label="Default +1s" />
                     <input className={`${FIELD_INPUT} sm:col-span-2`} value={draft.notes} onChange={updateDraft('notes')} placeholder="Notes" aria-label="Notes" />
                     <div className="flex gap-2 sm:col-span-2">
                       <button type="button" onClick={() => saveEdit(contact)} disabled={busyId === contact.id} className={BUTTON_PRIMARY}>
