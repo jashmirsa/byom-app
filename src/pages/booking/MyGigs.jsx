@@ -17,6 +17,7 @@ import {
   GIG_FILTERS,
   buildSameDayItineraries,
   hasGigPassed,
+  isCancelledGig,
   isPastGig,
   matchesGigFilter,
   sortGigs,
@@ -59,7 +60,8 @@ export default function MyGigs() {
   const filtered = sorted.filter((gig) => matchesGigFilter(gig, filter, today))
   const selectedGig = gigs.find((gig) => gig.id === selectedId)
   // Riders can only be created for gigs that have not yet taken place.
-  const canCreateRider = (gig) => !isPastGig(gig, today) && !hasGigPassed(gig) && gig.status !== COMPLETED_STATUS
+  const canCreateRider = (gig) =>
+    !isPastGig(gig, today) && !hasGigPassed(gig) && gig.status !== COMPLETED_STATUS && !isCancelledGig(gig)
 
   const scrollCarousel = (direction) => {
     carouselRef.current?.scrollBy({ left: direction * SCROLL_STEP, behavior: 'smooth' })

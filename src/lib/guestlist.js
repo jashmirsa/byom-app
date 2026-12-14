@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 import { newId, uploadIfDataUrl } from './sync'
 import { readImageFile } from './brandAssets'
 import { errorMessage } from './persistRows'
-import { COMPLETED_STATUS, formatGigDate, formatGigTimeRange, isPastGig } from './bookings'
+import { COMPLETED_STATUS, formatGigDate, formatGigTimeRange, isCancelledGig, isPastGig } from './bookings'
 import { startOfToday } from './format'
 import { normalizePassDefaults, PASS_FOOTER_NOTE_MAX, PASS_HEADER_LABEL_MAX, PASS_THEME_OPTIONS } from './appConfig'
 
@@ -47,7 +47,7 @@ export function renderMergeTags(text, values) {
 // Only today and future gigs can take guests. Sorted nearest first; a missing time sorts before a set time on the same day.
 export function selectableGigs(gigs, today = startOfToday()) {
   return (gigs ?? [])
-    .filter((gig) => gig.date && gig.status !== COMPLETED_STATUS && !isPastGig(gig, today))
+    .filter((gig) => gig.date && gig.status !== COMPLETED_STATUS && !isCancelledGig(gig) && !isPastGig(gig, today))
     .sort((a, b) => `${a.date} ${a.time ?? ''}`.localeCompare(`${b.date} ${b.time ?? ''}`))
 }
 

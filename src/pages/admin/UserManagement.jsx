@@ -11,6 +11,7 @@ import { useBooking } from '../../context/BookingContext'
 import { useMedia } from '../../context/MediaContext'
 import { useToast } from '../../context/ToastContext'
 import { STATUSES } from '../../lib/auth'
+import { isCancelledGig } from '../../lib/bookings'
 import { startOfToday, toIsoDate } from '../../lib/format'
 import { ACCOUNT_TYPE_LABELS } from '../../lib/accountLabels'
 import { useCardMedia } from '../../lib/publicCard'
@@ -62,7 +63,7 @@ export default function UserManagement() {
   const editing = users.find((user) => user.id === editingId) ?? null
   const inspectedMedia = useCardMedia(inspected?.id)
   const today = toIsoDate(startOfToday())
-  const upcomingCount = gigs.filter((gig) => gig.date >= today).length
+  const upcomingCount = gigs.filter((gig) => gig.date >= today && !isCancelledGig(gig)).length
   const featuredMixes = youtubeMixes.filter((mix) => mix.featured)
 
   const filtered = useMemo(() => {

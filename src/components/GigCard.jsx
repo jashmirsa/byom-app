@@ -1,6 +1,6 @@
 import { CalendarDays, ClipboardList, MapPin, Plus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { formatGigDate, formatGigFee, formatGigTimeRange, hasGigPassed } from '../lib/bookings'
+import { formatGigDate, formatGigFee, formatGigTimeRange, hasGigPassed, isCancelledGig } from '../lib/bookings'
 import { BUTTON_GHOST } from '../lib/classes'
 import GigInvoiceAction from './GigInvoiceAction'
 
@@ -9,14 +9,17 @@ const STATUS_TONES = {
   Pending: 'border-amber-200/30 bg-amber-200/10 text-amber-100',
   'Deposit Paid': 'border-accent/30 bg-accent/10 text-accent',
   Completed: 'border-zinc-400/30 bg-zinc-400/10 text-zinc-300',
+  Cancelled: 'border-rose-300/30 bg-rose-300/10 text-rose-200',
 }
 
 const ACTION_BUTTON = `${BUTTON_GHOST} w-full justify-center whitespace-nowrap`
 
 export default function GigCard({ gig, rider = null, canCreateRider = false, onOpen, onViewRider, className = '' }) {
   const navigate = useNavigate()
+  const cancelled = isCancelledGig(gig)
   const passed = hasGigPassed(gig)
-  const strike = passed ? 'line-through' : ''
+  const strike = passed || cancelled ? 'line-through' : ''
+  const muted = cancelled ? 'opacity-60 grayscale' : passed ? 'opacity-70' : ''
   return (
     <div
       role="button"
@@ -29,7 +32,7 @@ export default function GigCard({ gig, rider = null, canCreateRider = false, onO
           onOpen(gig.id)
         }
       }}
-      className={`glass group flex w-full cursor-pointer flex-col gap-3 rounded-2xl p-4 text-left transition hover:bg-white/15 ${passed ? 'opacity-70' : ''} ${className}`}
+      className={`glass group flex w-full cursor-pointer flex-col gap-3 rounded-2xl p-4 text-left transition hover:bg-white/15 ${muted} ${className}`}
     >
       <div className="flex items-start justify-between gap-3">
         <span className={`flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-accent uppercase ${strike}`}>
@@ -61,8 +64,11 @@ export default function GigCard({ gig, rider = null, canCreateRider = false, onO
         <span>{formatGigTimeRange(gig) || 'Time TBC'}</span>
         <span className="font-display font-semibold text-white">{formatGigFee(gig)}</span>
       </div>
+      {cancelled && gig.cancellationReason && (
+        <p className="line-clamp-2 text-xs text-rose-200/80">Reason: {gig.cancellationReason}</p>
+      )}
       <div className="flex flex-col gap-2">
-        <GigInvoiceAction gig={gig} className="w-full justify-center whitespace-nowrap" />
+        {!cancelled && <GigInvoiceAction gig={gig} className="w-full justify-center whitespace-nowrap" />}
         {rider ? (
           <button
             type="button"
@@ -76,6 +82,7 @@ export default function GigCard({ gig, rider = null, canCreateRider = false, onO
             View Rider
           </button>
         ) : (
+          !cancelled &&
           canCreateRider && (
             <button
               type="button"

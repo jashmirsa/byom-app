@@ -1,5 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { COMPLETED_STATUS, hasGigPassed, isPromoter, parseBudget } from '../lib/bookings'
+import {
+  CANCELLATION_REASON_MAX_LENGTH,
+  CANCELLED_STATUS,
+  COMPLETED_STATUS,
+  RESTORED_STATUS,
+  canManageGig,
+  hasGigPassed,
+  isCancelledGig,
+  isPromoter,
+  parseBudget,
+} from '../lib/bookings'
 import { supabase } from '../lib/supabase'
 import { logError, newId } from '../lib/sync'
 import { errorMessage, persistRows } from '../lib/persistRows'
@@ -34,6 +44,7 @@ function gigFromRow(row) {
   const details = row.details ?? {}
   return {
     id: row.id,
+    ownerId: row.owner_id ?? null,
     eventName: row.title ?? '',
     venue: row.venue ?? '',
     city: row.city ?? '',
@@ -48,6 +59,8 @@ function gigFromRow(row) {
     status: row.status ?? '',
     notes: details.notes ?? '',
     flyerUrl: row.flyer_url ?? '',
+    cancelledAt: row.cancelled_at ?? null,
+    cancellationReason: row.cancellation_reason ?? '',
   }
 }
 
@@ -64,6 +77,8 @@ function gigToRow(ownerId, gig) {
     currency: gig.currency || 'ZAR',
     status: gig.status || 'Pending',
     flyer_url: gig.flyerUrl || null,
+    cancelled_at: gig.cancelledAt || null,
+    cancellation_reason: gig.cancellationReason ?? '',
     details: {
       promoterName: gig.promoterName,
       promoterPhone: gig.promoterPhone,
@@ -204,6 +219,8 @@ export function BookingProvider({ children }) {
   const [loadError, setLoadError] = useState('')
   const stateRef = useRef(state)
   const userIdRef = useRef(userId)
+  const currentUserRef = useRef(currentUser)
+  currentUserRef.current = currentUser
 
   // Load the signed-in user's gigs and contacts. A failed load keeps what is already shown.
   useEffect(() => {
@@ -287,7 +304,9 @@ export function BookingProvider({ children }) {
       if (completingRef.current) return
       const current = stateRef.current
       const passedIds = new Set(
-        current.gigs.filter((gig) => gig.status !== COMPLETED_STATUS && hasGigPassed(gig)).map((gig) => gig.id),
+        current.gigs
+          .filter((gig) => gig.status !== COMPLETED_STATUS && !isCancelledGig(gig) && hasGigPassed(gig))
+          .map((gig) => gig.id),
       )
       if (passedIds.size === 0) return
 
@@ -320,9 +339,14 @@ export function BookingProvider({ children }) {
     [commit],
   )
 
+  // Cancelled gigs are read-only until they are restored.
   const updateGig = useCallback(
     (id, input) => {
       const current = stateRef.current
+      const existing = current.gigs.find((gig) => gig.id === id)
+      if (existing && isCancelledGig(existing)) {
+        return Promise.resolve({ ok: false, error: 'Restore this gig before editing it.' })
+      }
       return commit({ ...current, gigs: current.gigs.map((gig) => (gig.id === id ? toGigRecord(input, id) : gig)) })
     },
     [commit],
@@ -331,7 +355,48 @@ export function BookingProvider({ children }) {
   const setGigStatus = useCallback(
     (id, status) => {
       const current = stateRef.current
+      const existing = current.gigs.find((gig) => gig.id === id)
+      if (existing && isCancelledGig(existing)) {
+        return Promise.resolve({ ok: false, error: 'Restore this gig before changing its status.' })
+      }
       return commit({ ...current, gigs: current.gigs.map((gig) => (gig.id === id ? { ...gig, status } : gig)) })
+    },
+    [commit],
+  )
+
+  // Keeps the record and only changes status, timestamp and reason, so the gig stays in the list.
+  const cancelGig = useCallback(
+    (id, reason = '') => {
+      const current = stateRef.current
+      const gig = current.gigs.find((item) => item.id === id)
+      if (!gig) return Promise.resolve({ ok: false, error: 'Gig not found.' })
+      if (!canManageGig(gig, currentUserRef.current)) {
+        return Promise.resolve({ ok: false, error: 'Only the gig owner or an admin can cancel this gig.' })
+      }
+      if (isCancelledGig(gig)) return Promise.resolve({ ok: false, error: 'This gig is already cancelled.' })
+      const cancelled = {
+        ...gig,
+        status: CANCELLED_STATUS,
+        cancelledAt: new Date().toISOString(),
+        cancellationReason: String(reason ?? '').trim().slice(0, CANCELLATION_REASON_MAX_LENGTH),
+      }
+      return commit({ ...current, gigs: current.gigs.map((item) => (item.id === id ? cancelled : item)) })
+    },
+    [commit],
+  )
+
+  // Returns the gig to RESTORED_STATUS and clears the cancellation details.
+  const restoreGig = useCallback(
+    (id) => {
+      const current = stateRef.current
+      const gig = current.gigs.find((item) => item.id === id)
+      if (!gig) return Promise.resolve({ ok: false, error: 'Gig not found.' })
+      if (!canManageGig(gig, currentUserRef.current)) {
+        return Promise.resolve({ ok: false, error: 'Only the gig owner or an admin can restore this gig.' })
+      }
+      if (!isCancelledGig(gig)) return Promise.resolve({ ok: false, error: 'This gig is not cancelled.' })
+      const restored = { ...gig, status: RESTORED_STATUS, cancelledAt: null, cancellationReason: '' }
+      return commit({ ...current, gigs: current.gigs.map((item) => (item.id === id ? restored : item)) })
     },
     [commit],
   )
@@ -410,13 +475,28 @@ export function BookingProvider({ children }) {
       addGig,
       updateGig,
       setGigStatus,
+      cancelGig,
+      restoreGig,
       deleteGig,
       addContact,
       updateContact,
       saveContacts,
       deleteContact,
     }),
-    [state, loadError, addGig, updateGig, setGigStatus, deleteGig, addContact, updateContact, saveContacts, deleteContact],
+    [
+      state,
+      loadError,
+      addGig,
+      updateGig,
+      setGigStatus,
+      cancelGig,
+      restoreGig,
+      deleteGig,
+      addContact,
+      updateContact,
+      saveContacts,
+      deleteContact,
+    ],
   )
 
   return <BookingContext.Provider value={value}>{children}</BookingContext.Provider>

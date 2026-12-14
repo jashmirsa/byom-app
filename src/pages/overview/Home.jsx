@@ -15,7 +15,7 @@ import { useBooking } from '../../context/BookingContext'
 import { useInvoices } from '../../context/InvoiceContext'
 import { useMedia } from '../../context/MediaContext'
 import { useNetworking } from '../../context/NetworkingContext'
-import { buildSameDayItineraries, isPastGig, sortGigs } from '../../lib/bookings'
+import { buildSameDayItineraries, isCancelledGig, isPastGig, sortGigs } from '../../lib/bookings'
 import {
   buildInfluencerItems,
   countActiveCampaigns,
@@ -27,6 +27,7 @@ import {
   sumUnpaidZar,
 } from '../../lib/dashboard'
 import { addDays, formatMoney, isSameDay, parseIsoDate, startOfToday, toIsoDate, toZar } from '../../lib/format'
+import { excludeCancelledGigInvoices } from '../../lib/revenue'
 
 // Makes a non-button element keyboard-operable like a button.
 function clickableProps(onActivate) {
@@ -59,7 +60,8 @@ export default function Home() {
   const today = startOfToday()
   const todayIso = toIsoDate(today)
   const sortedGigs = sortGigs(gigs)
-  const upcomingGigs = sortedGigs.filter((gig) => !isPastGig(gig, today))
+  const upcomingGigs = sortedGigs.filter((gig) => !isPastGig(gig, today) && !isCancelledGig(gig))
+  const liveInvoices = excludeCancelledGigInvoices(invoices, gigs)
   const nextGig = upcomingGigs[0] ?? null
   const itineraries = buildSameDayItineraries(upcomingGigs, today)
   const selectedGig = gigs.find((gig) => gig.id === selectedGigId) ?? null
@@ -81,7 +83,7 @@ export default function Home() {
         { label: 'Gigs this month', value: String(countGigsThisMonth(gigs, now)), onClick: () => navigate('/booking/my-gigs') },
         {
           label: 'Deposits pending',
-          value: formatMoney(sumUnpaidZar(invoices, todayIso), currency),
+          value: formatMoney(sumUnpaidZar(liveInvoices, todayIso), currency),
           onClick: () => navigate('/invoices/all?filter=Unpaid'),
         },
         {
@@ -95,7 +97,7 @@ export default function Home() {
         { label: 'Active campaigns', value: String(countActiveCampaigns(brandCrm)) },
         { label: 'Deliverables due', value: String(countOpenDeliverables(socialCampaigns)) },
         { label: 'Brand partners', value: String(countBrandPartners(brandCrm)) },
-        { label: 'Payments pending', value: formatMoney(sumUnpaidZar(invoices, todayIso), currency) },
+        { label: 'Payments pending', value: formatMoney(sumUnpaidZar(liveInvoices, todayIso), currency) },
       ]
 
   return (

@@ -1,7 +1,12 @@
 import { formatMoney, parseIsoDate, startOfToday, toIsoDate, toZar } from './format'
 
 export const GIG_STATUSES = ['Confirmed', 'Pending', 'Deposit Paid']
-export const GIG_FILTERS = ['All', 'Upcoming', 'Past', ...GIG_STATUSES]
+// Set only by cancelling a gig (and cleared by restoring it), so it is kept out of GIG_STATUSES and the manual status picker.
+export const CANCELLED_STATUS = 'Cancelled'
+// Status a restored gig returns to; the previous status is not remembered.
+export const RESTORED_STATUS = 'Pending'
+export const CANCELLATION_REASON_MAX_LENGTH = 500
+export const GIG_FILTERS = ['All', 'Upcoming', 'Past', ...GIG_STATUSES, CANCELLED_STATUS]
 export const CURRENCIES = ['ZAR', 'USD']
 export const CONTACT_TYPES = ['Club', 'Festival', 'Promoter']
 
@@ -76,15 +81,27 @@ export function hasGigPassed(gig, now = new Date()) {
   return endDate ? endDate <= now : false
 }
 
+export const isCancelledGig = (gig) => gig.status === CANCELLED_STATUS
+
+// Only the gig's owner or an admin may cancel or restore it. The database policies enforce the same rule.
+export function canManageGig(gig, user) {
+  if (!user) return false
+  return user.role === 'admin' || gig.ownerId === user.id
+}
+
 export function matchesGigFilter(gig, filter, today = startOfToday()) {
   if (filter === 'Upcoming') return !isPastGig(gig, today)
   if (filter === 'Past') return isPastGig(gig, today)
+  if (filter === CANCELLED_STATUS) return isCancelledGig(gig)
   if (GIG_STATUSES.includes(filter)) return gig.status === filter
   return true
 }
 
+// Cancelled gigs sort to the bottom; date and time order is kept within the active and cancelled groups.
 export function sortGigs(gigs) {
   return [...gigs].sort((a, b) => {
+    const byCancelled = Number(isCancelledGig(a)) - Number(isCancelledGig(b))
+    if (byCancelled !== 0) return byCancelled
     const byDate = a.date.localeCompare(b.date)
     return byDate !== 0 ? byDate : (a.time || '').localeCompare(b.time || '')
   })
@@ -140,7 +157,7 @@ function describeGap(gap) {
 export function buildSameDayItineraries(gigs, today = startOfToday()) {
   const byDate = new Map()
   for (const gig of gigs) {
-    if (!gig.date || isPastGig(gig, today)) continue
+    if (!gig.date || isPastGig(gig, today) || isCancelledGig(gig)) continue
     if (!byDate.has(gig.date)) byDate.set(gig.date, [])
     byDate.get(gig.date).push(gig)
   }

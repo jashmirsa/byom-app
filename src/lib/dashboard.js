@@ -1,11 +1,13 @@
 import { getEffectiveStatus } from './invoices'
 import { parseIsoDate, toZar } from './format'
+import { CANCELLED_STATUS } from './bookings'
 
 const DAY_MS = 86400000
 const normalizeName = (name) => name.trim().toLowerCase()
 
 export function countGigsThisMonth(gigs, now) {
   return gigs.filter((gig) => {
+    if (gig.status === CANCELLED_STATUS) return false
     const date = parseIsoDate(gig.date)
     return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()
   }).length
@@ -13,6 +15,7 @@ export function countGigsThisMonth(gigs, now) {
 
 export function formatNextGigIn(gigs, today) {
   const upcoming = gigs
+    .filter((gig) => gig.status !== CANCELLED_STATUS)
     .map((gig) => parseIsoDate(gig.date))
     .filter((date) => date >= today)
     .sort((a, b) => a - b)

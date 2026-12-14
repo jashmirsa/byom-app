@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, Minus, TrendingDown, TrendingUp } from 'lucide-react'
 import GlassCard from './GlassCard'
 import useAnimatedNumber from '../hooks/useAnimatedNumber'
+import { useBooking } from '../context/BookingContext'
 import { useInvoices } from '../context/InvoiceContext'
 import { ZAR_PER_USD, formatCurrencyValue } from '../lib/format'
-import { REVENUE_MONTHS, buildRevenueSnapshot, fromZar } from '../lib/revenue'
+import { REVENUE_MONTHS, buildRevenueSnapshot, excludeCancelledGigInvoices, fromZar } from '../lib/revenue'
 
 const CURRENCIES = ['ZAR', 'USD']
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
@@ -27,6 +28,7 @@ function tooltipPosition(index) {
 
 export default function RevenueSnapshot({ now, currency, onCurrencyChange }) {
   const { invoices } = useInvoices()
+  const { gigs } = useBooking()
   const [activeIndex, setActiveIndex] = useState(null)
   const [drawn, setDrawn] = useState(false)
   const [motion, setMotion] = useState(DRAW_ON_MOUNT)
@@ -67,7 +69,7 @@ export default function RevenueSnapshot({ now, currency, onCurrencyChange }) {
     return () => cancelDraw.current?.()
   }, [scheduleDraw])
 
-  const snapshot = useMemo(() => buildRevenueSnapshot(invoices, now), [invoices, now])
+  const snapshot = useMemo(() => buildRevenueSnapshot(excludeCancelledGigInvoices(invoices, gigs), now), [invoices, gigs, now])
   const { months, paid, pending, overdue, predicted, growth, collectedPct } = snapshot
   const hasData = predicted > 0
   const collected = useAnimatedNumber(collectedPct, 900)

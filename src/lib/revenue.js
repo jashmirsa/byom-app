@@ -1,7 +1,14 @@
 import { ZAR_PER_USD, toIsoDate, toZar } from './format'
 import { getEffectiveStatus } from './invoices'
+import { isCancelledGig } from './bookings'
 
 export const REVENUE_MONTHS = 6
+
+// Invoices tied to a cancelled gig are not expected revenue.
+export function excludeCancelledGigInvoices(invoices, gigs) {
+  const cancelledIds = new Set(gigs.filter(isCancelledGig).map((gig) => gig.id))
+  return invoices.filter((invoice) => !invoice.gigId || !cancelledIds.has(invoice.gigId))
+}
 
 // Converts a ZAR amount into the selected display currency's units (no symbol).
 export function fromZar(amountZar, currency = 'ZAR') {

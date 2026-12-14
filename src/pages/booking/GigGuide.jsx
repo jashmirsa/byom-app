@@ -14,7 +14,7 @@ import { downloadGigGuidePdf, gigGuideFileName } from '../../lib/gigGuidePdf'
 import { downloadGigGuidePng, renderGigGuideCanvas } from '../../lib/gigGuideExport'
 import { uploadIfDataUrl } from '../../lib/sync'
 import { getVerifiedBadgeDataUrl } from '../../lib/verifiedBadge'
-import { hasGigPassed, sortGigs, formatGigDate } from '../../lib/bookings'
+import { hasGigPassed, isCancelledGig, sortGigs, formatGigDate } from '../../lib/bookings'
 import { BUTTON_GHOST, BUTTON_PRIMARY, FIELD_INPUT } from '../../lib/classes'
 import { addDays, parseIsoDate, startOfToday, toIsoDate } from '../../lib/format'
 import { withExportClone } from '../../lib/fileDelivery'
@@ -142,7 +142,7 @@ export default function GigGuide() {
   const resetFrame = () => updateStyle(DEFAULT_FRAME)
 
   const title = customTitle.trim() || defaultTitle(rangeStart)
-  const sortedGigs = sortGigs(gigs)
+  const sortedGigs = sortGigs(gigs).filter((gig) => !isCancelledGig(gig))
   const candidates =
     mode === 'range' ? sortedGigs.filter((gig) => gig.date >= rangeStart && gig.date <= rangeEnd) : sortedGigs
   const included = candidates.filter((gig) => !excludedIds.includes(gig.id))
