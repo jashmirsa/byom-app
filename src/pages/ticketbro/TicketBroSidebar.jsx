@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { ClipboardList, Heart, LayoutDashboard, Mic, Plus, ScanLine, Settings, Share2, Tag, Ticket, Wallet, ArrowLeft } from 'lucide-react'
+import { LayoutDashboard, Mic, Plus, ScanLine, Share2, Tag, Ticket, Wallet, ArrowLeft } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { fetchEvents } from '../../lib/ticketbro/data'
 
@@ -10,12 +10,9 @@ export const TICKETBRO_TABS = [
   { slug: 'tickets', label: 'Tickets & Sales', icon: Ticket, ready: true },
   { slug: 'lineup', label: 'Lineup & Crew', icon: Mic, ready: true },
   { slug: 'affiliates', label: 'Affiliate & Promoters', icon: Share2, ready: true },
-  { slug: 'promo-codes', label: 'Promo Codes', icon: Tag, ready: false },
-  { slug: 'checkout-questions', label: 'Checkout Questions', icon: ClipboardList, ready: false },
+  { slug: 'promo-codes', label: 'Promo Codes', icon: Tag, ready: true },
   { slug: 'admissions', label: 'Admissions / Scanners', icon: ScanLine, ready: false },
-  { slug: 'donations', label: 'Donations & Comms', icon: Heart, ready: false },
-  { slug: 'payouts', label: 'Payouts & Banking', icon: Wallet, ready: false },
-  { slug: 'advanced', label: 'Advanced', icon: Settings, ready: false },
+  { slug: 'payouts', label: 'Payouts & Banking', icon: Wallet, ready: true },
 ]
 
 export default function TicketBroSidebar({ activeEventId, activeTab }) {

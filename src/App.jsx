@@ -43,6 +43,8 @@ import PublicCard from './pages/card/PublicCard'
 import PublicGallery from './pages/card/PublicGallery'
 import PublicEpk from './pages/card/PublicEpk'
 import PublicEventPage from './pages/ticketbro/public/PublicEventPage'
+import PublicPassPage from './pages/ticketbro/public/PublicPassPage'
+import OrderReturnPage from './pages/ticketbro/public/OrderReturnPage'
 import Login from './pages/auth/Login'
 import SignUp from './pages/auth/SignUp'
 import ResetPassword from './pages/auth/ResetPassword'
@@ -143,6 +145,9 @@ export default function App() {
       <Route path="/card/:username/gallery/:slug" element={<PublicGallery />} />
       <Route path="/epk/:username" element={<PublicEpk />} />
       <Route path="/e/:slug" element={<PublicEventPage />} />
+      <Route path="/e/:slug/order/:orderId" element={<OrderReturnPage />} />
+      <Route path="/t/:token" element={<PublicPassPage />} />
+      <Route path="/pass/:token" element={<PublicPassPage />} />
       <Route
         element={
           <RequireAuth>

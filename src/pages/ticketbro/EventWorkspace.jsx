@@ -7,7 +7,10 @@ import OverviewTab from './tabs/OverviewTab'
 import TicketsTab from './tabs/TicketsTab'
 import LineupTab from './tabs/LineupTab'
 import AffiliatesTab from './tabs/AffiliatesTab'
+import PromoCodesPage from './PromoCodesPage'
+import PayoutsPage from './PayoutsPage'
 import PlaceholderTab from './tabs/PlaceholderTab'
+import IssueTicketsView from './issue/IssueTicketsView'
 import { BTN_PRIMARY, BTN_SECONDARY, ErrorNote, PageTitle, StatusPill } from './components/TicketBroUi'
 
 // Primary header CTA per tab. Tabs without a CTA show none.
@@ -15,6 +18,8 @@ const CTA_BY_TAB = {
   tickets: '+ Add Ticket Tier',
   lineup: '+ Add DJ or Host',
   affiliates: '+ Create Affiliate Link',
+  'promo-codes': '+ Create Promo Code',
+  payouts: 'Request Fast Payout',
 }
 
 const TAB_COMPONENTS = {
@@ -22,17 +27,27 @@ const TAB_COMPONENTS = {
   tickets: TicketsTab,
   lineup: LineupTab,
   affiliates: AffiliatesTab,
+  'promo-codes': PromoCodesPage,
+  payouts: PayoutsPage,
 }
 
-export default function EventWorkspace() {
+export default function EventWorkspace({ issueView = false }) {
   const { eventId, tab } = useParams()
   const [event, setEvent] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [loading, setLoading] = useState(true)
   const [ctaSignal, setCtaSignal] = useState(0)
+  const [payoutReady, setPayoutReady] = useState({ tab: null, ready: false })
 
   const tabMeta = TICKETBRO_TABS.find((item) => item.slug === tab)
   const TabComponent = TAB_COMPONENTS[tab]
+  const showIssue = issueView && tab === 'tickets'
+
+  // Stable per tab; the payouts page reports whether a fast payout can be requested.
+  const handlePrimaryReady = useCallback(
+    (ready) => setPayoutReady((prev) => (prev.tab === tab && prev.ready === ready ? prev : { tab, ready })),
+    [tab],
+  )
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -72,7 +87,7 @@ export default function EventWorkspace() {
     )
   }
 
-  const cta = CTA_BY_TAB[tab]
+  const cta = showIssue ? null : CTA_BY_TAB[tab]
   const publicPath = event.slug ? `/e/${event.slug}` : null
 
   return (
@@ -80,7 +95,7 @@ export default function EventWorkspace() {
       {sidebar}
       <section className="min-w-0 space-y-6">
         <PageTitle
-          eyebrow={tabMeta.label}
+          eyebrow={showIssue ? `${tabMeta.label} / Issue` : tabMeta.label}
           title={
             <span className="flex flex-wrap items-center gap-3">
               <span className="truncate">{event.title || 'Untitled event'}</span>
@@ -108,16 +123,30 @@ export default function EventWorkspace() {
                 </span>
               )}
               {cta && (
-                <button type="button" onClick={() => setCtaSignal((n) => n + 1)} className={BTN_PRIMARY}>
-                  <Plus className="h-4 w-4" aria-hidden="true" /> {cta.replace(/^\+\s*/, '')}
+                <button
+                  type="button"
+                  onClick={() => setCtaSignal((n) => n + 1)}
+                  disabled={tab === 'payouts' && !(payoutReady.tab === 'payouts' && payoutReady.ready)}
+                  title={tab === 'payouts' ? 'Add bank details and have an available balance to request a payout' : undefined}
+                  className={BTN_PRIMARY}
+                >
+                  {tab !== 'payouts' && <Plus className="h-4 w-4" aria-hidden="true" />} {cta.replace(/^\+\s*/, '')}
                 </button>
               )}
             </>
           }
         />
 
-        {TabComponent ? (
-          <TabComponent key={`${eventId}-${tab}`} event={event} onEventChange={setEvent} ctaSignal={ctaSignal} />
+        {showIssue ? (
+          <IssueTicketsView key={eventId} event={event} />
+        ) : TabComponent ? (
+          <TabComponent
+            key={`${eventId}-${tab}`}
+            event={event}
+            onEventChange={setEvent}
+            ctaSignal={ctaSignal}
+            onPrimaryActionReady={handlePrimaryReady}
+          />
         ) : (
           <PlaceholderTab label={tabMeta.label} />
         )}

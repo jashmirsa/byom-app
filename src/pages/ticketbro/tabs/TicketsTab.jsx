@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Pencil, Search, Ticket, Trash2 } from 'lucide-react'
 import Modal from '../../../components/Modal'
 import DeleteButton from '../../../components/DeleteButton'
@@ -6,15 +7,28 @@ import { useAuth } from '../../../context/AuthContext'
 import {
   clearTestOrders,
   deleteTier,
+  deletePhase,
   fetchAffiliates,
   fetchLineup,
   fetchOrders,
+  fetchPhases,
   fetchSoldCounts,
   fetchTiers,
+  savePhase,
   saveTier,
   saveTierOrder,
 } from '../../../lib/ticketbro/data'
-import { TIER_COLORS, centsToInput, commissionCents, formatCents, parseAmountToCents, reorderList, tierStatus } from '../../../lib/ticketbro/money'
+import {
+  TIER_COLORS,
+  centsToInput,
+  commissionCents,
+  formatCents,
+  parseAmountToCents,
+  phaseStatus,
+  reorderList,
+  tierStatus,
+  withPhase,
+} from '../../../lib/ticketbro/money'
 import { formatEventDate } from '../TicketBroHome'
 import {
   BTN_PRIMARY,
@@ -23,7 +37,6 @@ import {
   ErrorNote,
   Field,
   INPUT,
-  LABEL,
   PANEL,
   ProgressRing,
   Sparkline,
@@ -45,7 +58,7 @@ function dailyTotals(orders, days, now = new Date()) {
   const lookup = new Map(buckets.map((bucket) => [bucket.key, bucket]))
   for (const order of orders) {
     const bucket = lookup.get(dayKey(order.paidAt ?? order.createdAt))
-    if (bucket) bucket.cents += order.totalCents
+    if (bucket) bucket.cents += order.totalCents - (order.feeCents ?? 0)
   }
   return buckets
 }
@@ -112,7 +125,7 @@ function TierDonut({ tiers, soldCounts }) {
           <li key={tier.id} className="flex items-center justify-between gap-3 text-sm">
             <span className="flex min-w-0 items-center gap-2 text-zinc-300">
               <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: tier.color }} aria-hidden="true" />
-              <span className="truncate">{tier.name}</span>
+              <span className="truncate">{tier.displayName ?? tier.name}</span>
             </span>
             <span className="tabular-nums text-zinc-400">{soldCounts[tier.id] ?? 0}</span>
           </li>
@@ -122,13 +135,15 @@ function TierDonut({ tiers, soldCounts }) {
   )
 }
 
-function TierModal({ tier, userId, eventId, nextSortOrder, onClose, onSaved }) {
-  const [name, setName] = useState(tier?.name ?? '')
+function TierModal({ tier, userId, eventId, nextSortOrder, onClose, onSaved, phaseId = null, defaultName = '' }) {
+  const isVariation = !!(tier?.phaseId ?? phaseId)
+  const [name, setName] = useState(tier?.name ?? defaultName)
+  const [description, setDescription] = useState(tier?.description ?? '')
   const [price, setPrice] = useState(tier ? centsToInput(tier.priceCents) : '')
   const [cap, setCap] = useState(tier?.quantityCap ?? '')
   const [salesStart, setSalesStart] = useState(tier?.salesStart ? tier.salesStart.slice(0, 16) : '')
   const [salesEnd, setSalesEnd] = useState(tier?.salesEnd ? tier.salesEnd.slice(0, 16) : '')
-  const [color, setColor] = useState(tier?.color ?? TIER_COLORS[0])
+  const color = tier?.color ?? TIER_COLORS[(nextSortOrder ?? 0) % TIER_COLORS.length]
   const [isHidden, setIsHidden] = useState(!!tier?.isHidden)
   const [isClosed, setIsClosed] = useState(!!tier?.isClosed)
   const [saving, setSaving] = useState(false)
@@ -146,6 +161,8 @@ function TierModal({ tier, userId, eventId, nextSortOrder, onClose, onSaved }) {
     try {
       const saved = await saveTier(userId, eventId, {
         id: tier?.id,
+        phaseId: tier ? (tier.phaseId ?? null) : phaseId,
+        description: description.trim(),
         name: name.trim(),
         priceCents,
         quantityCap,
@@ -165,7 +182,7 @@ function TierModal({ tier, userId, eventId, nextSortOrder, onClose, onSaved }) {
 
   return (
     <Modal
-      title={tier ? 'Edit ticket tier' : 'Add ticket tier'}
+      title={tier ? (isVariation ? 'Edit variation' : 'Edit ticket tier') : (phaseId ? 'Add variation' : 'Add ticket tier')}
       onClose={onClose}
       footer={
         <>
@@ -177,8 +194,8 @@ function TierModal({ tier, userId, eventId, nextSortOrder, onClose, onSaved }) {
       }
     >
       <form id="ticketbro-tier-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-        <Field label="Tier name" className="sm:col-span-2">
-          {(id) => <input id={id} className={INPUT} value={name} placeholder="Early Bird" onChange={(e) => setName(e.target.value)} autoFocus />}
+        <Field label={isVariation ? 'Variation name' : 'Tier name'} className="sm:col-span-2">
+          {(id) => <input id={id} className={INPUT} value={name} placeholder={isVariation ? 'VIP' : 'Early Bird'} onChange={(e) => setName(e.target.value)} autoFocus />}
         </Field>
         <Field label="Price (ZAR)">
           {(id) => <input id={id} inputMode="decimal" className={`${INPUT} tabular-nums`} value={price} placeholder="150.00" onChange={(e) => setPrice(e.target.value)} />}
@@ -186,32 +203,178 @@ function TierModal({ tier, userId, eventId, nextSortOrder, onClose, onSaved }) {
         <Field label="Quantity cap" hint="Leave blank for unlimited.">
           {(id) => <input id={id} inputMode="numeric" className={`${INPUT} tabular-nums`} value={cap} onChange={(e) => setCap(e.target.value)} />}
         </Field>
-        <Field label="Sales open">
+        <Field label="Sales open" hint={isVariation ? 'Blank inherits the phase schedule.' : undefined}>
           {(id) => <input id={id} type="datetime-local" className={INPUT} value={salesStart} onChange={(e) => setSalesStart(e.target.value)} />}
         </Field>
-        <Field label="Sales close">
+        <Field label="Sales close" hint={isVariation ? 'Blank inherits the phase schedule.' : undefined}>
           {(id) => <input id={id} type="datetime-local" className={INPUT} value={salesEnd} onChange={(e) => setSalesEnd(e.target.value)} />}
         </Field>
-        <div className="sm:col-span-2">
-          <p className={LABEL}>Colour</p>
-          <div className="mt-2 flex gap-2" role="radiogroup" aria-label="Tier colour">
-            {TIER_COLORS.map((swatch) => (
-              <button
-                key={swatch}
-                type="button"
-                role="radio"
-                aria-checked={color === swatch}
-                aria-label={swatch}
-                onClick={() => setColor(swatch)}
-                className={`h-7 w-7 rounded-full ring-offset-2 ring-offset-[#0A0A0D] transition ${color === swatch ? 'ring-2 ring-white' : ''}`}
-                style={{ background: swatch }}
-              />
-            ))}
-          </div>
-        </div>
+        <Field label="Perks" hint="Shown under this variation on the public page." className="sm:col-span-2">
+          {(id) => <input id={id} className={INPUT} value={description} placeholder="Front row access, free drink" onChange={(e) => setDescription(e.target.value)} />}
+        </Field>
         <div className="space-y-4 sm:col-span-2">
           <Toggle checked={isHidden} onChange={setIsHidden} label="Hidden" description="Not shown on the public page." />
           <Toggle checked={isClosed} onChange={setIsClosed} label="Close sales" description="Stop selling this tier now." />
+        </div>
+        {error && <div className="sm:col-span-2"><ErrorNote>{error}</ErrorNote></div>}
+      </form>
+    </Modal>
+  )
+}
+
+const ICON_BUTTON = 'rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white'
+const SMALL_BUTTON = `${BTN_SECONDARY} px-2.5 py-1.5 text-xs`
+
+function ReorderButtons({ label, canUp, canDown, onUp, onDown }) {
+  return (
+    <>
+      <button type="button" aria-label={`Move ${label} up`} disabled={!canUp} onClick={onUp} className={`${ICON_BUTTON} disabled:opacity-30`}>
+        <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+      <button type="button" aria-label={`Move ${label} down`} disabled={!canDown} onClick={onDown} className={`${ICON_BUTTON} disabled:opacity-30`}>
+        <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+    </>
+  )
+}
+
+function TierLine({ tier, sold = 0, indented = false, canUp, canDown, onUp, onDown, onToggle, onEdit, onDelete, onAdd }) {
+  const eff = withPhase(tier, tier.phase)
+  const status = tierStatus(eff, sold)
+  return (
+    <div className={`flex flex-wrap items-center gap-3 sm:flex-nowrap ${indented ? 'pl-7' : ''}`}>
+      <Ticket className={`h-4 w-4 shrink-0 ${status === 'Active' ? 'text-white/90' : 'text-white/35'}`} aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-white">{tier.name}</p>
+        <p className="text-xs text-[#8A8F98] tabular-nums">
+          {formatCents(tier.priceCents)} · {sold} / {tier.quantityCap ?? '∞'} sold
+          {eff.salesEnd && ` · closes ${formatEventDate(eff.salesEnd)}`}
+        </p>
+        {tier.description && <p className="truncate text-xs text-zinc-500">{tier.description}</p>}
+      </div>
+      <StatusPill tone={TONE_BY_STATUS[status]}>{status}</StatusPill>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <ReorderButtons label={tier.name} canUp={canUp} canDown={canDown} onUp={onUp} onDown={onDown} />
+        {onAdd && (
+          <button type="button" onClick={onAdd} className={SMALL_BUTTON}>+ Variation</button>
+        )}
+        <button type="button" onClick={() => onToggle({ isHidden: !tier.isHidden })} className={SMALL_BUTTON}>
+          {tier.isHidden ? 'Show' : 'Hide'}
+        </button>
+        <button type="button" onClick={() => onToggle({ isClosed: !tier.isClosed })} className={SMALL_BUTTON}>
+          {tier.isClosed ? 'Reopen' : 'Close'}
+        </button>
+        <button type="button" aria-label={`Edit ${tier.name}`} onClick={onEdit} className={ICON_BUTTON}>
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <DeleteButton label={`Delete ${tier.name}`} onConfirm={onDelete} />
+      </div>
+    </div>
+  )
+}
+
+function PhaseHeader({ phase, variations, soldCounts, canUp, canDown, onUp, onDown, onToggle, onEdit, onAdd, onDelete }) {
+  const status = phaseStatus(phase, variations, soldCounts)
+  const prices = variations.map((tier) => tier.priceCents)
+  const low = prices.length ? Math.min(...prices) : null
+  const high = prices.length ? Math.max(...prices) : null
+  const sold = variations.reduce((sum, tier) => sum + (soldCounts[tier.id] ?? 0), 0)
+  const schedule = [phase.opensAt && `opens ${formatEventDate(phase.opensAt)}`, phase.closesAt && `closes ${formatEventDate(phase.closesAt)}`]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2.5 sm:flex-nowrap">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-white">{phase.name}</p>
+        <p className="text-xs text-[#8A8F98] tabular-nums">
+          {variations.length} variation{variations.length === 1 ? '' : 's'}
+          {low !== null && ` · ${low === high ? formatCents(low) : `${formatCents(low)} – ${formatCents(high)}`}`}
+          {` · ${sold} sold`}
+          {schedule && ` · ${schedule}`}
+        </p>
+        {phase.description && <p className="truncate text-xs text-zinc-500">{phase.description}</p>}
+      </div>
+      <StatusPill tone={TONE_BY_STATUS[status]}>{status}</StatusPill>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <ReorderButtons label={phase.name} canUp={canUp} canDown={canDown} onUp={onUp} onDown={onDown} />
+        <button type="button" onClick={onAdd} className={SMALL_BUTTON}>+ Add variation</button>
+        <button type="button" onClick={() => onToggle({ isHidden: !phase.isHidden })} className={SMALL_BUTTON}>
+          {phase.isHidden ? 'Show' : 'Hide'}
+        </button>
+        <button type="button" onClick={() => onToggle({ isClosed: !phase.isClosed })} className={SMALL_BUTTON}>
+          {phase.isClosed ? 'Reopen' : 'Close'}
+        </button>
+        <button type="button" aria-label={`Edit phase ${phase.name}`} onClick={onEdit} className={ICON_BUTTON}>
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <DeleteButton label={`Delete phase ${phase.name}`} onConfirm={onDelete} />
+      </div>
+    </div>
+  )
+}
+
+function PhaseModal({ phase, eventId, nextSortOrder, onClose, onSaved }) {
+  const [name, setName] = useState(phase?.name ?? '')
+  const [description, setDescription] = useState(phase?.description ?? '')
+  const [opensAt, setOpensAt] = useState(phase?.opensAt ? phase.opensAt.slice(0, 16) : '')
+  const [closesAt, setClosesAt] = useState(phase?.closesAt ? phase.closesAt.slice(0, 16) : '')
+  const [isHidden, setIsHidden] = useState(!!phase?.isHidden)
+  const [isClosed, setIsClosed] = useState(!!phase?.isClosed)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (event) => {
+    event.preventDefault()
+    if (!name.trim()) return setError('Give the phase a name, for example Phase 1.')
+    setSaving(true)
+    setError('')
+    try {
+      await savePhase(eventId, {
+        id: phase?.id,
+        name: name.trim(),
+        description: description.trim(),
+        opensAt: opensAt ? new Date(opensAt).toISOString() : null,
+        closesAt: closesAt ? new Date(closesAt).toISOString() : null,
+        isHidden,
+        isClosed,
+        sortOrder: phase?.sortOrder ?? nextSortOrder,
+      })
+      onSaved()
+    } catch (err) {
+      setError(err.message)
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={phase ? 'Edit phase' : 'Add phase'}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={BTN_SECONDARY}>Cancel</button>
+          <button type="submit" form="ticketbro-phase-form" disabled={saving} className={BTN_PRIMARY}>
+            {saving ? 'Saving…' : 'Save phase'}
+          </button>
+        </>
+      }
+    >
+      <form id="ticketbro-phase-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <Field label="Phase name" className="sm:col-span-2">
+          {(id) => <input id={id} className={INPUT} value={name} placeholder="Phase 1" onChange={(e) => setName(e.target.value)} autoFocus />}
+        </Field>
+        <Field label="Description" className="sm:col-span-2" hint="Optional. Shown above the variations on the public page.">
+          {(id) => <input id={id} className={INPUT} value={description} onChange={(e) => setDescription(e.target.value)} />}
+        </Field>
+        <Field label="Phase opens" hint="Variations without their own times inherit this.">
+          {(id) => <input id={id} type="datetime-local" className={INPUT} value={opensAt} onChange={(e) => setOpensAt(e.target.value)} />}
+        </Field>
+        <Field label="Phase closes">
+          {(id) => <input id={id} type="datetime-local" className={INPUT} value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />}
+        </Field>
+        <div className="space-y-4 sm:col-span-2">
+          <Toggle checked={isHidden} onChange={setIsHidden} label="Hidden" description="Hides the phase and all its variations." />
+          <Toggle checked={isClosed} onChange={setIsClosed} label="Close sales" description="Stop selling every variation in this phase now." />
         </div>
         {error && <div className="sm:col-span-2"><ErrorNote>{error}</ErrorNote></div>}
       </form>
@@ -229,24 +392,27 @@ export default function TicketsTab({ event, ctaSignal }) {
   const [lineup, setLineup] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState(null)
+  const [phases, setPhases] = useState([])
+  const [tierDraft, setTierDraft] = useState(null)
+  const [phaseDraft, setPhaseDraft] = useState(null)
   const [range, setRange] = useState(14)
   const [query, setQuery] = useState('')
-  const [dragIndex, setDragIndex] = useState(null)
   const seenSignal = useRef(ctaSignal)
 
   useEffect(() => {
     let cancelled = false
     Promise.all([
       fetchTiers(event.id),
+      fetchPhases(event.id),
       fetchSoldCounts(event.id),
       fetchOrders(event.id),
       fetchAffiliates(event.id),
       fetchLineup(event.id),
     ])
-      .then(([tierRows, sold, orderRows, affiliateRows, lineupRows]) => {
+      .then(([tierRows, phaseRows, sold, orderRows, affiliateRows, lineupRows]) => {
         if (cancelled) return
         setTiers(tierRows)
+        setPhases(phaseRows)
         setSoldCounts(sold)
         setOrders(orderRows)
         setAffiliates(affiliateRows)
@@ -262,7 +428,7 @@ export default function TicketsTab({ event, ctaSignal }) {
   useEffect(() => {
     if (ctaSignal !== seenSignal.current) {
       seenSignal.current = ctaSignal
-      setEditing({ isNew: true })
+      setTierDraft({ tier: null, phaseId: null })
     }
   }, [ctaSignal])
 
@@ -270,7 +436,7 @@ export default function TicketsTab({ event, ctaSignal }) {
   const totalSold = tiers.reduce((sum, tier) => sum + (soldCounts[tier.id] ?? 0), 0)
   const totalCapacity = tiers.reduce((sum, tier) => sum + (tier.quantityCap ?? 0), 0)
   const hasUnlimited = tiers.some((tier) => tier.quantityCap === null || tier.quantityCap === undefined)
-  const grossCents = paidOrders.reduce((sum, order) => sum + order.totalCents, 0)
+  const grossCents = paidOrders.reduce((sum, order) => sum + order.totalCents - (order.feeCents ?? 0), 0)
   const todayKey = dayKey(new Date())
   const todaySold = paidOrders
     .filter((order) => dayKey(order.paidAt ?? order.createdAt) === todayKey)
@@ -278,7 +444,7 @@ export default function TicketsTab({ event, ctaSignal }) {
   const grossSpark = dailyTotals(paidOrders, 7).map((bucket) => bucket.cents)
 
   const promoterOrders = paidOrders.filter((order) => order.promoterId)
-  const promoterCents = promoterOrders.reduce((sum, order) => sum + order.totalCents, 0)
+  const promoterCents = promoterOrders.reduce((sum, order) => sum + order.totalCents - (order.feeCents ?? 0), 0)
   const promoterTickets = promoterOrders.reduce((sum, order) => sum + order.items.reduce((n, item) => n + item.quantity, 0), 0)
   const activePromoters = affiliates.filter((affiliate) => affiliate.isActive).length
   const commissionTotal = promoterOrders.reduce((sum, order) => {
@@ -289,7 +455,7 @@ export default function TicketsTab({ event, ctaSignal }) {
   }, 0)
   const avgCommission = promoterTickets ? commissionTotal / promoterTickets : 0
 
-  const djCount = lineup.filter((card) => card.role !== 'Event Host / MC').length
+  const djCount = lineup.filter((card) => !['Event Host', 'MC', 'Event Host / MC'].includes(card.role)).length
   const hostCount = lineup.length - djCount
 
   const chartBuckets = useMemo(() => dailyTotals(paidOrders, range), [paidOrders, range])
@@ -300,37 +466,148 @@ export default function TicketsTab({ event, ctaSignal }) {
     return [order.buyerName, order.buyerEmail, order.id].some((value) => value?.toLowerCase().includes(needle))
   })
 
-  const tierName = (id) => tiers.find((tier) => tier.id === id)?.name ?? 'Tier'
+  const tierName = (id) => tiers.find((tier) => tier.id === id)?.displayName ?? 'Tier'
 
-  const onSaved = (saved, isNew) => {
-    setTiers((current) => (isNew ? [...current, saved] : current.map((tier) => (tier.id === saved.id ? saved : tier))))
-    setEditing(null)
+  // Display order: standalone tiers and phase groups (with their variations), derived from the flat tier order.
+  const blocks = useMemo(() => {
+    const list = []
+    const byPhase = new Map()
+    for (const tier of tiers) {
+      if (!tier.phaseId) {
+        list.push({ type: 'tier', tier })
+        continue
+      }
+      if (!byPhase.has(tier.phaseId)) {
+        const block = { type: 'phase', phase: phases.find((item) => item.id === tier.phaseId) ?? tier.phase, variations: [] }
+        byPhase.set(tier.phaseId, block)
+        list.push(block)
+      }
+      byPhase.get(tier.phaseId).variations.push(tier)
+    }
+    for (const phase of phases) {
+      if (!byPhase.has(phase.id)) list.push({ type: 'phase', phase, variations: [] })
+    }
+    return list
+  }, [tiers, phases])
+
+  const reloadTiers = async () => {
+    const [tierRows, phaseRows, sold] = await Promise.all([fetchTiers(event.id), fetchPhases(event.id), fetchSoldCounts(event.id)])
+    setTiers(tierRows)
+    setPhases(phaseRows)
+    setSoldCounts(sold)
+  }
+
+  const onSaved = async () => {
+    setTierDraft(null)
+    setPhaseDraft(null)
+    try {
+      await reloadTiers()
+    } catch (err) {
+      setError(err.message)
+    }
   }
 
   const quickToggle = async (tier, patch) => {
     setError('')
     try {
-      onSaved(await saveTier(userId, event.id, { ...tier, ...patch }), false)
+      await saveTier(userId, event.id, { ...tier, ...patch })
+      await reloadTiers()
     } catch (err) {
       setError(err.message)
     }
   }
 
-  const moveTier = async (fromIndex, toIndex) => {
-    const next = reorderList(tiers, fromIndex, toIndex)
-    if (next === tiers) return
-    setTiers(next)
+  const togglePhase = async (phase, patch) => {
+    setError('')
     try {
-      await saveTierOrder(next.map((tier, index) => ({ ...tier, sortOrder: index })))
+      await savePhase(event.id, { ...phase, ...patch })
+      await reloadTiers()
     } catch (err) {
       setError(err.message)
     }
+  }
+
+  const saveLayout = async (nextBlocks) => {
+    const ordered = nextBlocks
+      .flatMap((block) => (block.type === 'tier' ? [block.tier] : block.variations))
+      .map((tier, index) => ({ ...tier, sortOrder: index }))
+    setTiers(ordered)
+    try {
+      await saveTierOrder(ordered)
+    } catch (err) {
+      setError(err.message)
+      await reloadTiers()
+    }
+  }
+
+  const moveBlock = (fromIndex, toIndex) => {
+    const next = reorderList(blocks, fromIndex, toIndex)
+    if (next !== blocks) saveLayout(next)
+  }
+
+  const moveVariation = (blockIndex, fromIndex, toIndex) => {
+    const block = blocks[blockIndex]
+    const variations = reorderList(block.variations, fromIndex, toIndex)
+    if (variations === block.variations) return
+    saveLayout(blocks.map((item, index) => (index === blockIndex ? { ...item, variations } : item)))
+  }
+
+  // Turns a standalone tier into the first variation of a new phase, then opens the next variation.
+  const convertToPhase = async (tier) => {
+    setError('')
+    try {
+      const phase = await savePhase(event.id, {
+        name: tier.name,
+        description: '',
+        opensAt: tier.salesStart,
+        closesAt: tier.salesEnd,
+        isHidden: tier.isHidden,
+        isClosed: tier.isClosed,
+        sortOrder: tier.sortOrder,
+      })
+      await saveTier(userId, event.id, {
+        ...tier,
+        phaseId: phase.id,
+        name: 'General',
+        description: '',
+        salesStart: null,
+        salesEnd: null,
+        isHidden: false,
+        isClosed: false,
+      })
+      await reloadTiers()
+      setTierDraft({ tier: null, phaseId: phase.id, defaultName: 'VIP' })
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const addVariation = (block) => {
+    const defaultName = block.variations.some((tier) => tier.name === 'General') ? 'VIP' : 'General'
+    setTierDraft({ tier: null, phaseId: block.phase.id, defaultName })
   }
 
   const removeTier = async (tier) => {
+    setError('')
     try {
       await deleteTier(tier.id)
-      setTiers((current) => current.filter((item) => item.id !== tier.id))
+      await reloadTiers()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const removePhase = async (block) => {
+    setError('')
+    const sold = block.variations.reduce((sum, tier) => sum + (soldCounts[tier.id] ?? 0), 0)
+    if (sold > 0) {
+      setError(`${block.phase.name} has ${sold} sold ticket(s). Hide or close it instead of deleting.`)
+      return
+    }
+    try {
+      for (const tier of block.variations) await deleteTier(tier.id)
+      await deletePhase(block.phase.id)
+      await reloadTiers()
     } catch (err) {
       setError(err.message)
     }
@@ -404,56 +681,73 @@ export default function TicketsTab({ event, ctaSignal }) {
       </div>
 
       <section className={`${PANEL} space-y-4 p-5`}>
-        <div>
-          <h3 className="text-sm font-semibold text-white">Ticket tiers</h3>
-          <p className="mt-1 text-xs text-[#8A8F98]">Drag rows or use the arrows to reorder. Sold counts include comps.</p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-white">Ticket tiers</h3>
+            <p className="mt-1 text-xs text-[#8A8F98]">Phases group priced variations such as General and VIP. Sold counts include comps.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setPhaseDraft({ phase: null })} className={`${BTN_PRIMARY} px-3 py-2 text-xs`}>+ Add phase</button>
+            <button type="button" onClick={() => setTierDraft({ tier: null, phaseId: null })} className={`${BTN_SECONDARY} px-3 py-2 text-xs`}>+ Add tier</button>
+          </div>
         </div>
-        {tiers.length === 0 ? (
-          <EmptyState title="No tiers yet" description="Add a tier such as Early Bird, Phase 1 or VIP to start selling." />
+        {blocks.length === 0 ? (
+          <EmptyState title="No tiers yet" description="Add a phase such as Phase 1 with General and VIP variations, or a standalone tier such as Early Bird." />
         ) : (
           <ul className="divide-y divide-white/[0.06]">
-            {tiers.map((tier, index) => {
-              const sold = soldCounts[tier.id] ?? 0
-              const status = tierStatus(tier, sold)
+            {blocks.map((block, blockIndex) => {
+              const canUp = blockIndex > 0
+              const canDown = blockIndex < blocks.length - 1
+              if (block.type === 'tier') {
+                const { tier } = block
+                return (
+                  <li key={tier.id} className="py-3">
+                    <TierLine
+                      tier={tier}
+                      sold={soldCounts[tier.id] ?? 0}
+                      canUp={canUp}
+                      canDown={canDown}
+                      onUp={() => moveBlock(blockIndex, blockIndex - 1)}
+                      onDown={() => moveBlock(blockIndex, blockIndex + 1)}
+                      onToggle={(patch) => quickToggle(tier, patch)}
+                      onEdit={() => setTierDraft({ tier, phaseId: null })}
+                      onDelete={() => removeTier(tier)}
+                      onAdd={() => convertToPhase(tier)}
+                    />
+                  </li>
+                )
+              }
               return (
-                <li
-                  key={tier.id}
-                  draggable
-                  onDragStart={() => setDragIndex(index)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => {
-                    moveTier(dragIndex, index)
-                    setDragIndex(null)
-                  }}
-                  className="flex flex-wrap items-center gap-3 py-3 sm:flex-nowrap"
-                >
-                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: tier.color }} aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-white">{tier.name}</p>
-                    <p className="text-xs text-[#8A8F98] tabular-nums">
-                      {formatCents(tier.priceCents)} · {sold} / {tier.quantityCap ?? '∞'} sold
-                      {tier.salesEnd && ` · closes ${formatEventDate(tier.salesEnd)}`}
-                    </p>
-                  </div>
-                  <StatusPill tone={TONE_BY_STATUS[status]}>{status}</StatusPill>
-                  <div className="flex items-center gap-1.5">
-                    <button type="button" aria-label={`Move ${tier.name} up`} disabled={index === 0} onClick={() => moveTier(index, index - 1)} className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white disabled:opacity-30">
-                      <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button type="button" aria-label={`Move ${tier.name} down`} disabled={index === tiers.length - 1} onClick={() => moveTier(index, index + 1)} className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white disabled:opacity-30">
-                      <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button type="button" onClick={() => quickToggle(tier, { isHidden: !tier.isHidden })} className={`${BTN_SECONDARY} px-2.5 py-1.5 text-xs`}>
-                      {tier.isHidden ? 'Show' : 'Hide'}
-                    </button>
-                    <button type="button" onClick={() => quickToggle(tier, { isClosed: !tier.isClosed })} className={`${BTN_SECONDARY} px-2.5 py-1.5 text-xs`}>
-                      {tier.isClosed ? 'Reopen' : 'Close'}
-                    </button>
-                    <button type="button" aria-label={`Edit ${tier.name}`} onClick={() => setEditing(tier)} className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white">
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <DeleteButton label={`Delete ${tier.name}`} onConfirm={() => removeTier(tier)} />
-                  </div>
+                <li key={`phase-${block.phase.id}`} className="space-y-2 py-3">
+                  <PhaseHeader
+                    phase={block.phase}
+                    variations={block.variations}
+                    soldCounts={soldCounts}
+                    canUp={canUp}
+                    canDown={canDown}
+                    onUp={() => moveBlock(blockIndex, blockIndex - 1)}
+                    onDown={() => moveBlock(blockIndex, blockIndex + 1)}
+                    onToggle={(patch) => togglePhase(block.phase, patch)}
+                    onEdit={() => setPhaseDraft({ phase: block.phase })}
+                    onAdd={() => addVariation(block)}
+                    onDelete={() => removePhase(block)}
+                  />
+                  {block.variations.map((tier, variationIndex) => (
+                    <TierLine
+                      key={tier.id}
+                      tier={tier}
+                      indented
+                      sold={soldCounts[tier.id] ?? 0}
+                      canUp={variationIndex > 0}
+                      canDown={variationIndex < block.variations.length - 1}
+                      onUp={() => moveVariation(blockIndex, variationIndex, variationIndex - 1)}
+                      onDown={() => moveVariation(blockIndex, variationIndex, variationIndex + 1)}
+                      onToggle={(patch) => quickToggle(tier, patch)}
+                      onEdit={() => setTierDraft({ tier, phaseId: tier.phaseId })}
+                      onDelete={() => removeTier(tier)}
+                    />
+                  ))}
+                  {block.variations.length === 0 && <p className="pl-7 text-xs text-[#8A8F98]">No variations yet. Add General, VIP and more.</p>}
                 </li>
               )
             })}
@@ -521,18 +815,32 @@ export default function TicketsTab({ event, ctaSignal }) {
           <Ticket className="h-5 w-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold text-white">Issue tickets</h3>
-          <p className="mt-1 text-xs text-[#8A8F98]">Anonymous PDF batches and email guestlist tickets are added in the next release.</p>
+          <h3 className="text-sm font-semibold text-white">Issue comp tickets</h3>
+          <p className="mt-1 text-xs text-[#8A8F98]">Issue guest, batch, or anonymous passes, design them, and download print-ready PDFs.</p>
         </div>
+        <Link to={`/ticketbro/events/${event.id}/tickets/issue`} className={BTN_PRIMARY}>
+          Issue Tickets
+        </Link>
       </section>
 
-      {editing && (
+      {tierDraft && (
         <TierModal
-          tier={editing.isNew ? null : editing}
+          tier={tierDraft.tier}
+          phaseId={tierDraft.phaseId}
+          defaultName={tierDraft.defaultName}
           userId={userId}
           eventId={event.id}
           nextSortOrder={tiers.length}
-          onClose={() => setEditing(null)}
+          onClose={() => setTierDraft(null)}
+          onSaved={onSaved}
+        />
+      )}
+      {phaseDraft && (
+        <PhaseModal
+          phase={phaseDraft.phase}
+          eventId={event.id}
+          nextSortOrder={phases.length}
+          onClose={() => setPhaseDraft(null)}
           onSaved={onSaved}
         />
       )}

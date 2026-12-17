@@ -12,10 +12,11 @@ import PublicCheckout from './PublicCheckout'
 import PublicTicketCard from './PublicTicketCard'
 
 const MAX_PER_ORDER = 20
+const EMPTY_PROMO = { open: false, input: '', applied: '', staged: '', busy: false, error: '' }
 const DARK_MAP_FILTER = 'invert(0.92) hue-rotate(180deg) saturate(0.6) brightness(0.9)'
 const GLASS_CARD = 'rounded-xl border border-white/[0.08] bg-white/[0.025] p-4 sm:p-5'
 const SECTION_LABEL = 'mb-3 text-[10px] font-medium tracking-[0.18em] text-zinc-500 uppercase'
-const ROLE_SHORT = { Headliner: 'Headliner', 'Event Host / MC': 'Host', 'Supporting DJ': 'Supporting', 'Guest Act': 'Guest' }
+const ROLE_SHORT = { Headliner: 'Headliner', 'Event Host': 'Event Host', MC: 'MC', 'Event Host / MC': 'Event Host', 'Supporting DJ': 'Supporting', 'Guest Act': 'Guest' }
 
 const formatWhen = (iso) =>
   iso ? new Date(iso).toLocaleString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
@@ -43,16 +44,14 @@ const shortAddress = (address, venueName) => {
 
 function LogoTile({ label, src, alt, invert, scale = 1, large = false }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <span className="block text-[9px] font-medium tracking-[0.18em] text-zinc-500 uppercase">{label}</span>
-      <div className="flex h-12 min-w-[110px] items-center justify-center overflow-hidden rounded-lg border border-white/[0.08] bg-white/[0.03] px-3.5 sm:h-14">
-        <img
-          src={src}
-          alt={alt}
-          style={{ transform: `scale(${scale})` }}
-          className={`w-auto max-w-[120px] object-contain ${large ? 'max-h-11 sm:max-h-12' : 'max-h-10 sm:max-h-11'} ${invert ? 'brightness-0 invert' : ''}`}
-        />
-      </div>
+      <img
+        src={src}
+        alt={alt}
+        style={{ transform: `scale(${scale})` }}
+        className={`w-auto max-w-[120px] object-contain ${large ? 'max-h-11 sm:max-h-12' : 'max-h-10 sm:max-h-11'} ${invert ? 'brightness-0 invert' : ''}`}
+      />
     </div>
   )
 }
@@ -89,7 +88,8 @@ export default function PublicEventPage() {
   const [bannerOpen, setBannerOpen] = useState(true)
   const [quote, setQuote] = useState(null)
   const [quoteError, setQuoteError] = useState('')
-  const [promo, setPromo] = useState({ open: false, input: '', applied: '', busy: false, error: '' })
+  // A ?promo=CODE link stages the code. It is applied once the buyer has selected tickets and the code validates.
+  const [promo, setPromo] = useState(() => ({ ...EMPTY_PROMO, staged: searchParams.get('promo')?.trim().toUpperCase() ?? '' }))
   const [now, setNow] = useState(() => Date.now())
   const [copied, setCopied] = useState(false)
   const [lightboxIndex, setLightboxIndex] = useState(null)
@@ -157,7 +157,7 @@ export default function PublicEventPage() {
     fetchPublicSoldCounts(slug).then(setSoldCounts).catch(() => {})
   }
 
-  const visibleTiers = useMemo(() => tiers.filter((tier) => !tier.isHidden), [tiers])
+  const visibleTiers = useMemo(() => tiers.filter((tier) => !tier.isHidden && !tier.phase?.isHidden), [tiers])
 
   const maxFor = (tier) => {
     const remaining = remainingFor(tier, soldCounts[tier.id] ?? 0)
@@ -219,6 +219,27 @@ export default function PublicEventPage() {
       setPromo((current) => ({ ...current, busy: false, error: err.message }))
     }
   }
+
+  useEffect(() => {
+    if (!event || !promo.staged) return
+    const items = visibleTiers
+      .filter((tier) => (quantities[tier.id] ?? 0) > 0)
+      .map((tier) => ({ tierId: tier.id, quantity: quantities[tier.id] }))
+    if (items.length === 0) return
+    const code = promo.staged
+    let cancelled = false
+    setPromo((current) => ({ ...current, busy: true, error: '' }))
+    quoteTickets({ slug, items, promoCode: code })
+      .then(() => {
+        if (!cancelled) setPromo((current) => ({ ...current, applied: code, staged: '', busy: false }))
+      })
+      .catch((err) => {
+        if (!cancelled) setPromo((current) => ({ ...current, staged: '', busy: false, error: err.message }))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [event, slug, visibleTiers, quantities, promo.staged])
 
   const publicUrl = `${window.location.origin}/e/${slug}`
   const copyLink = async () => {
@@ -386,11 +407,11 @@ export default function PublicEventPage() {
 
               {(event.organizerLogoUrl || event.venueLogoUrl || socialItems.length > 0) && (
                 <div className="mt-auto flex flex-wrap items-end justify-between gap-3 border-t border-white/[0.07] pt-3">
-                  <div className="flex flex-wrap items-end gap-3">
+                  <div className="flex flex-wrap items-center gap-6">
                     {event.organizerLogoUrl && (
                       <LogoTile label="Hosted by" src={event.organizerLogoUrl} alt="Organizer logo" invert={event.organizerLogoInvert} scale={event.organizerLogoScale} />
                     )}
-                    {event.organizerLogoUrl && event.venueLogoUrl && <span aria-hidden="true" className="mb-1 hidden h-8 w-px bg-white/[0.08] sm:block" />}
+                    {event.organizerLogoUrl && event.venueLogoUrl && <span aria-hidden="true" className="h-8 w-px bg-white/10" />}
                     {event.venueLogoUrl && (
                       <LogoTile label="Venue" src={event.venueLogoUrl} alt="Venue logo" invert={event.venueLogoInvert} scale={event.venueLogoScale} large />
                     )}
@@ -517,7 +538,7 @@ export default function PublicEventPage() {
               onTogglePromo={() => setPromo((current) => ({ ...current, open: !current.open }))}
               onPromoInput={(value) => setPromo((current) => ({ ...current, input: value, error: '' }))}
               onApplyPromo={applyPromo}
-              onRemovePromo={() => setPromo({ open: false, input: '', applied: '', busy: false, error: '' })}
+              onRemovePromo={() => setPromo(EMPTY_PROMO)}
               onCheckout={() => setCheckoutOpen(true)}
             />
 
@@ -667,6 +688,10 @@ function ArtistModal({ artist, onClose }) {
   const setTime = artist.setStart && artist.setEnd ? `${artist.setStart}–${artist.setEnd}` : artist.setStart
   const details = [artist.genre, setTime, artist.stage].filter(Boolean).join(' • ')
   const links = artist.socialLinks.map((link) => ({ label: link.platform || 'Link', href: safeHref(link.url) })).filter((link) => link.href)
+  const instagramHref =
+    safeHref(artist.instagramUrl) ??
+    artist.socialLinks.map((link) => (link.platform === 'instagram' || /instagram\.com/i.test(link.url ?? '') ? safeHref(link.url) : null)).find(Boolean) ??
+    null
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`${artist.stageName} profile`} onClick={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
@@ -713,6 +738,17 @@ function ArtistModal({ artist, onClose }) {
                 </a>
               ))}
             </div>
+          )}
+          {instagramHref && (
+            <a
+              href={instagramHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-gradient-to-r from-[#833AB4]/30 via-[#E1306C]/25 to-[#FCB045]/25 px-4 py-2.5 text-sm font-semibold text-white transition hover:border-white/30"
+            >
+              <SocialPlatformIcon platform="instagram" className="h-4 w-4 text-white" />
+              Open Instagram
+            </a>
           )}
           {artist.linkedUsername && (
             <a href={`/card/${artist.linkedUsername}`} target="_blank" rel="noreferrer" className={`${BTN_PRIMARY} flex w-full items-center justify-center gap-1`}>

@@ -6,6 +6,7 @@ import { deleteAffiliate, fetchAffiliates, fetchOrders, saveAffiliate } from '..
 import { COMMISSION_TYPES, centsToInput, commissionCents, formatCents, isValidSlug, parseAmountToCents, slugify } from '../../../lib/ticketbro/money'
 import { useAuth } from '../../../context/AuthContext'
 import { BTN_PRIMARY, BTN_SECONDARY, EmptyState, ErrorNote, Field, INPUT, PANEL, Sparkline, Toggle } from '../components/TicketBroUi'
+import { isValidAccountNumber, isValidBranchCode } from '../../../lib/ticketbro/banks'
 
 const DAY_MS = 86400000
 
@@ -16,7 +17,8 @@ function summarise(affiliate, orders) {
   let salesCents = 0
   let commission = 0
   for (const order of mine) {
-    salesCents += order.totalCents
+    // Sales exclude the buyer-paid processing fee, which is not promoter revenue.
+    salesCents += order.totalCents - (order.feeCents ?? 0)
     for (const item of order.items) {
       tickets += item.quantity
       commission += commissionCents(affiliate, item.unitPriceCents, item.quantity)
@@ -57,6 +59,9 @@ function AffiliateModal({ affiliate, userId, eventId, nextSortOrder, onClose, on
   })
   const [description, setDescription] = useState(affiliate?.description ?? '')
   const [isActive, setIsActive] = useState(affiliate ? affiliate.isActive : true)
+  const [payoutBankName, setPayoutBankName] = useState(affiliate?.payoutBankName ?? '')
+  const [payoutAccountNumber, setPayoutAccountNumber] = useState(affiliate?.payoutAccountNumber ?? '')
+  const [payoutBranchCode, setPayoutBranchCode] = useState(affiliate?.payoutBranchCode ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -80,6 +85,8 @@ function AffiliateModal({ affiliate, userId, eventId, nextSortOrder, onClose, on
     if (commissionValue === null) {
       return setError(commissionType === 'fixed' ? 'Enter a fixed amount in rand per ticket, for example 20 or 20,50.' : 'Enter a percentage between 0 and 100.')
     }
+    if (payoutAccountNumber && !isValidAccountNumber(payoutAccountNumber)) return setError('The promoter account number must be 6 to 16 digits.')
+    if (payoutBranchCode && !isValidBranchCode(payoutBranchCode)) return setError('The branch code must be 6 digits.')
     setSaving(true)
     setError('')
     try {
@@ -93,6 +100,9 @@ function AffiliateModal({ affiliate, userId, eventId, nextSortOrder, onClose, on
         description: description.trim(),
         isActive,
         sortOrder: nextSortOrder,
+        payoutBankName: payoutBankName.trim(),
+        payoutAccountNumber,
+        payoutBranchCode,
       })
       onSaved(saved, !affiliate)
     } catch (err) {
@@ -144,6 +154,20 @@ function AffiliateModal({ affiliate, userId, eventId, nextSortOrder, onClose, on
         <Field label={commissionType === 'fixed' ? 'Amount per ticket (ZAR)' : 'Percentage of ticket price'}>
           {(id) => <input id={id} inputMode="decimal" className={`${INPUT} tabular-nums`} value={commissionInput} onChange={(e) => setCommissionInput(e.target.value)} />}
         </Field>
+        <div className="sm:col-span-2 border-t border-white/[0.06] pt-4">
+          <p className="mb-3 text-xs font-medium text-[#8A8F98]">Promoter payout bank (optional, used for EFT export)</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Bank name" className="sm:col-span-2">
+              {(id) => <input id={id} className={INPUT} value={payoutBankName} onChange={(e) => setPayoutBankName(e.target.value)} />}
+            </Field>
+            <Field label="Account number" hint="Digits only.">
+              {(id) => <input id={id} inputMode="numeric" className={`${INPUT} font-mono tabular-nums`} value={payoutAccountNumber} onChange={(e) => setPayoutAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 16))} />}
+            </Field>
+            <Field label="Branch code">
+              {(id) => <input id={id} inputMode="numeric" className={`${INPUT} font-mono tabular-nums`} value={payoutBranchCode} onChange={(e) => setPayoutBranchCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />}
+            </Field>
+          </div>
+        </div>
         <Field label="Description (optional)" className="sm:col-span-2">
           {(id) => <textarea id={id} rows={2} className={INPUT} value={description} onChange={(e) => setDescription(e.target.value)} />}
         </Field>
@@ -180,8 +204,8 @@ function DetailsDrawer({ affiliate, stats, onClose }) {
           <div className={`${PANEL} p-4`}><p className="text-xs text-[#8A8F98]">Sales</p><p className="mt-1 text-lg font-semibold text-white">{formatCents(stats.salesCents)}</p></div>
           <div className={`${PANEL} col-span-2 p-4`}>
             <p className="text-xs text-[#8A8F98]">Commission owed</p>
-            <p className="mt-1 text-lg font-semibold text-white">{formatCents(stats.commission)}</p>
-            <p className="mt-1 text-xs text-zinc-500">Payout tracking arrives with Payouts &amp; Banking.</p>
+            <p className="mt-1 text-lg font-semibold text-white">{formatCents(Math.max(stats.commission - (affiliate.commissionPaidCents ?? 0), 0))}</p>
+            <p className="mt-1 text-xs text-zinc-500">Paid so far {formatCents(affiliate.commissionPaidCents ?? 0)}. Mark payments in Payouts &amp; Banking.</p>
           </div>
         </div>
 

@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { Download, X } from 'lucide-react'
+import { Download, Ticket, X } from 'lucide-react'
 import { checkoutTickets, quoteTickets } from '../../../lib/ticketbro/data'
 import { formatCents } from '../../../lib/ticketbro/money'
 import { buildTicketsPdf } from '../../../lib/ticketbro/ticketPdf'
 import { getPaymentProvider } from '../../../lib/ticketbro/payments'
-import { BTN_PRIMARY, BTN_SECONDARY, ErrorNote, Field, INPUT, PANEL } from '../components/TicketBroUi'
+import { createYocoCheckout } from '../../../lib/ticketbro/yoco'
+import { BTN_PRIMARY, BTN_SECONDARY, ErrorNote, Field, INPUT } from '../components/TicketBroUi'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Fully discounted orders have nothing to charge, so no payment provider is called.
+const FREE_PROVIDER = { id: 'free' }
 
 export default function PublicCheckout({ event, lines, quote, promoCode, ref, preview, onClose, onPurchased }) {
   const [buyer, setBuyer] = useState({ name: '', email: '', phone: '' })
@@ -20,7 +23,9 @@ export default function PublicCheckout({ event, lines, quote, promoCode, ref, pr
   const items = lines.map((line) => ({ tierId: line.tier.id, quantity: line.quantity }))
   const subtotalCents = quote?.subtotalCents ?? lines.reduce((sum, line) => sum + line.tier.priceCents * line.quantity, 0)
   const discountCents = quote?.discountCents ?? 0
+  const feeCents = quote?.feeCents ?? 0
   const totalCents = quote?.totalCents ?? subtotalCents
+  const isFree = !!quote && quote.totalCents === 0
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && !submitting && onClose()
@@ -52,10 +57,27 @@ export default function PublicCheckout({ event, lines, quote, promoCode, ref, pr
 
     setSubmitting(true)
     try {
-      // Re-quote server-side so the charged amount is the post-discount total at this moment.
+      if (!preview) {
+        // Live orders: the server prices the order, then either redirects to Yoco or fulfils a free order.
+        const started = await createYocoCheckout({
+          slug: event.slug,
+          items,
+          buyer: { name: buyer.name.trim(), email: buyer.email.trim(), phone: buyer.phone.trim() },
+          promoCode,
+          ref,
+          origin: window.location.origin,
+        })
+        const returnPath = `/e/${event.slug}/order/${started.orderId}?token=${started.accessToken}`
+        window.location.assign(started.provider === 'yoco' ? started.redirectUrl : returnPath)
+        return
+      }
+
+      // Preview: re-quote server-side, then run the test checkout (no real charge, flagged as test).
       const quote = await quoteTickets({ slug: event.slug, items, promoCode })
-      const provider = getPaymentProvider()
-      const payment = await provider.charge({ amountCents: quote.totalCents })
+      const provider = quote.totalCents === 0 ? FREE_PROVIDER : getPaymentProvider()
+      const payment = quote.totalCents === 0
+        ? { reference: `free_${crypto.randomUUID()}` }
+        : await provider.charge({ amountCents: quote.totalCents })
       const order = await checkoutTickets({
         slug: event.slug,
         items,
@@ -87,9 +109,14 @@ export default function PublicCheckout({ event, lines, quote, promoCode, ref, pr
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Checkout">
-      <button type="button" className="absolute inset-0 cursor-default" aria-label="Close checkout" onClick={submitting ? undefined : onClose} />
-      <aside className={`${PANEL} relative m-3 flex w-full max-w-md flex-col overflow-hidden`}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md" role="presentation" onClick={submitting ? undefined : onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Checkout"
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0D0D12]/95 shadow-[0_28px_90px_rgba(0,0,0,0.8)] backdrop-blur-2xl sm:max-w-lg"
+      >
         <header className="flex items-center justify-between border-b border-white/[0.08] p-5">
           <div>
             <p className="text-xs text-[#8A8F98]">{event.title}</p>
@@ -107,7 +134,7 @@ export default function PublicCheckout({ event, lines, quote, promoCode, ref, pr
         )}
 
         {result ? (
-          <div className="flex-1 space-y-5 overflow-y-auto p-5">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
             <p className="text-sm text-zinc-300">
               {result.tickets.length} pass{result.tickets.length === 1 ? '' : 'es'} confirmed. Show the QR code at the door.
             </p>
@@ -129,37 +156,49 @@ export default function PublicCheckout({ event, lines, quote, promoCode, ref, pr
             {error && <ErrorNote>{error}</ErrorNote>}
           </div>
         ) : (
-          <form onSubmit={submit} className="flex flex-1 flex-col overflow-y-auto">
-            <div className="flex-1 space-y-4 p-5">
+          <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
               <Field label="Full name">
-                <input className={INPUT} value={buyer.name} onChange={update('name')} autoComplete="name" required />
+                {(id) => <input id={id} className={INPUT} value={buyer.name} onChange={update('name')} autoComplete="name" required />}
               </Field>
-              <Field label="Email">
-                <input className={INPUT} type="email" value={buyer.email} onChange={update('email')} autoComplete="email" required />
-              </Field>
-              <Field label="Phone">
-                <input className={INPUT} type="tel" value={buyer.phone} onChange={update('phone')} autoComplete="tel" />
-              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Email">
+                  {(id) => <input id={id} className={INPUT} type="email" value={buyer.email} onChange={update('email')} autoComplete="email" required />}
+                </Field>
+                <Field label="Phone">
+                  {(id) => <input id={id} className={INPUT} type="tel" value={buyer.phone} onChange={update('phone')} autoComplete="tel" />}
+                </Field>
+              </div>
+
               <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
                 {lines.map((line) => (
-                  <div key={line.tier.id} className="flex items-center justify-between text-sm text-zinc-300">
-                    <span>
-                      {line.quantity}× {line.tier.name}
+                  <div key={line.tier.id} className="flex items-center justify-between gap-3 text-sm text-zinc-300">
+                    <span className="flex items-center gap-2">
+                      <Ticket className="h-3.5 w-3.5 shrink-0 text-white/90" aria-hidden="true" />
+                      {line.quantity}× {line.tier.displayName ?? line.tier.name}
                     </span>
                     <span className="tabular-nums">{formatCents(line.tier.priceCents * line.quantity)}</span>
                   </div>
                 ))}
-                <div className="flex items-center justify-between border-t border-white/[0.08] pt-2 text-sm text-zinc-300">
-                  <span>Subtotal</span>
-                  <span className="tabular-nums">{formatCents(subtotalCents)}</span>
-                </div>
                 {discountCents > 0 && (
-                  <div className="flex items-center justify-between text-sm text-emerald-300">
-                    <span>Promo discount</span>
-                    <span className="tabular-nums">−{formatCents(discountCents)}</span>
+                  <>
+                    <div className="flex items-center justify-between pt-2 text-sm text-zinc-400">
+                      <span>Subtotal</span>
+                      <span className="tabular-nums">{formatCents(subtotalCents)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm text-emerald-300">
+                      <span>Promo discount</span>
+                      <span className="tabular-nums">−{formatCents(discountCents)}</span>
+                    </div>
+                  </>
+                )}
+                {feeCents > 0 && (
+                  <div className="flex items-center justify-between text-sm text-zinc-400">
+                    <span>Processing fee</span>
+                    <span className="tabular-nums">{formatCents(feeCents)}</span>
                   </div>
                 )}
-                <div className="flex items-center justify-between border-t border-white/[0.08] pt-2 text-sm font-semibold text-white">
+                <div className="flex items-center justify-between border-t border-dashed border-white/[0.12] pt-2 text-base font-semibold text-white">
                   <span>Total</span>
                   <span className="tabular-nums">{formatCents(totalCents)}</span>
                 </div>
@@ -168,12 +207,16 @@ export default function PublicCheckout({ event, lines, quote, promoCode, ref, pr
             </div>
             <footer className="border-t border-white/[0.08] p-5">
               <button type="submit" disabled={submitting || lines.length === 0} className={`${BTN_PRIMARY} w-full`}>
-                {submitting ? 'Processing…' : `${preview ? 'Test pay' : 'Pay'} ${formatCents(subtotalCents)}`}
+                {submitting
+                  ? 'Processing…'
+                  : isFree
+                    ? (preview ? 'Test claim free tickets' : 'Claim free tickets')
+                    : `${preview ? 'Test pay' : 'Pay'} ${formatCents(totalCents)}`}
               </button>
             </footer>
           </form>
         )}
-      </aside>
+      </div>
     </div>
   )
 }

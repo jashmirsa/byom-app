@@ -6,7 +6,7 @@ import { useAuth } from '../../../context/AuthContext'
 import { SOCIAL_LINK_FIELDS } from '../../../lib/brandKit'
 import { uploadMediaFile } from '../../../lib/storage'
 import { deleteLineupCard, fetchLineup, saveLineupCard, saveLineupOrder } from '../../../lib/ticketbro/data'
-import { LINEUP_CONFIRMATIONS, LINEUP_ROLES, reorderList } from '../../../lib/ticketbro/money'
+import { LINEUP_CONFIRMATIONS, LINEUP_ROLES, normalizeInstagramUrl, reorderList } from '../../../lib/ticketbro/money'
 import { BTN_PRIMARY, BTN_SECONDARY, ConfirmTag, EmptyState, ErrorNote, Field, INPUT, LABEL, PANEL, RoleTag } from '../components/TicketBroUi'
 
 const PLATFORM_LABEL = Object.fromEntries(SOCIAL_LINK_FIELDS.map((field) => [field.key, field.label]))
@@ -29,6 +29,7 @@ function blankCard() {
     setEnd: '',
     stage: 'Main Stage',
     confirmation: 'Pending',
+    instagramUrl: '',
     socialLinks: [],
     sourceProfileId: null,
   }
@@ -97,6 +98,7 @@ function LineupModal({ card, userId, eventId, currentUser, nextSortOrder, onClos
       stageName: kit.displayName || kit.username || form.stageName,
       photoUrl: kit.profilePicture || form.photoUrl,
       genre: Array.isArray(kit.genres) ? kit.genres.slice(0, 3).join(', ') : form.genre,
+      instagramUrl: kit.links?.instagram?.trim() || form.instagramUrl,
       socialLinks: profileSocialLinks(kit.links),
       sourceProfileId: currentUser.id,
     })
@@ -120,6 +122,8 @@ function LineupModal({ card, userId, eventId, currentUser, nextSortOrder, onClos
   const submit = async (event) => {
     event.preventDefault()
     if (!form.stageName.trim()) return setError('Add a stage name.')
+    const instagramUrl = normalizeInstagramUrl(form.instagramUrl)
+    if (instagramUrl === null) return setError('Enter a valid Instagram handle (@name) or instagram.com link.')
     setSaving(true)
     setError('')
     try {
@@ -128,6 +132,7 @@ function LineupModal({ card, userId, eventId, currentUser, nextSortOrder, onClos
         id: card?.id,
         stageName: form.stageName.trim(),
         genre: form.genre.trim(),
+        instagramUrl,
         stage: form.stage.trim() || 'Main Stage',
         socialLinks: form.socialLinks.filter((link) => link.url.trim()),
         sortOrder: card?.sortOrder ?? nextSortOrder,
@@ -202,6 +207,10 @@ function LineupModal({ card, userId, eventId, currentUser, nextSortOrder, onClos
               {LINEUP_CONFIRMATIONS.map((status) => <option key={status}>{status}</option>)}
             </select>
           )}
+        </Field>
+
+        <Field label="Instagram" hint="Handle or link. We convert @name to a full instagram.com URL." className="sm:col-span-2">
+          {(id) => <input id={id} className={INPUT} value={form.instagramUrl} placeholder="@handle or https://instagram.com/..." onChange={(e) => update({ instagramUrl: e.target.value })} />}
         </Field>
 
         <div className="space-y-2 sm:col-span-2">
