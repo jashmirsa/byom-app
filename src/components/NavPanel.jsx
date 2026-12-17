@@ -149,7 +149,6 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
                   <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   {!collapsed && <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{section.label}</span>}
                 </NavLink>
-                <OwnedPluginLinks collapsed={collapsed} onNavigate={onNavigate} />
               </li>
             )
           }
@@ -237,6 +236,7 @@ export default function NavPanel({ collapsed = false, onNavigate }) {
                       </li>
                     )
                   })}
+                  {section.id === 'plugin-hub' && <OwnedPluginLinks onNavigate={onNavigate} />}
                 </ul>
               )}
             </li>
@@ -278,8 +278,8 @@ function PluginLink({ to, icon, label, collapsed, onNavigate }) {
   )
 }
 
-// Unlocked plugins listed directly beneath the Plugin Hub item (no wrapping folder).
-function OwnedPluginLinks({ collapsed, onNavigate }) {
+// Unlocked plugins listed inside the Plugin Hub folder, after its own pages.
+function OwnedPluginLinks({ onNavigate }) {
   const { licenses } = useDesktopPlugins()
   const items = useMemo(() => {
     const bySlug = new Map()
@@ -289,23 +289,17 @@ function OwnedPluginLinks({ collapsed, onNavigate }) {
     return [...bySlug.values()].sort((a, b) => (a.manifest?.sidebar?.order ?? 0) - (b.manifest?.sidebar?.order ?? 0))
   }, [licenses])
 
-  if (items.length === 0) return null
-
-  return (
-    <ul className={`mt-1 mb-2 space-y-0.5 ${collapsed ? '' : 'ml-[22px] border-l border-white/10 pl-3'}`}>
-      {items.map((plugin) => (
-        <li key={plugin.slug}>
-          <PluginLink
-            to={`/plugins/${encodeURIComponent(plugin.slug)}`}
-            icon={plugin.manifest?.sidebar?.icon || (plugin.slug === 'byo-dj' ? '/plugins/byo-dj/byo-dj-insignia.png' : undefined)}
-            label={plugin.manifest?.sidebar?.label || plugin.name}
-            collapsed={collapsed}
-            onNavigate={onNavigate}
-          />
-        </li>
-      ))}
-    </ul>
-  )
+  return items.map((plugin) => (
+    <li key={plugin.slug}>
+      <PluginLink
+        to={`/plugins/${encodeURIComponent(plugin.slug)}`}
+        icon={plugin.manifest?.sidebar?.icon || (plugin.slug === 'byo-dj' ? '/plugins/byo-dj/byo-dj-insignia.png' : undefined)}
+        label={plugin.manifest?.sidebar?.label || plugin.name}
+        collapsed={false}
+        onNavigate={onNavigate}
+      />
+    </li>
+  ))
 }
 
 function setDragPayload(event, payload) {

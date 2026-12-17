@@ -175,7 +175,7 @@ export default function PluginEftModal({ listing, settings, currentEmail = '', o
           </div>
 
           <div>
-            <label htmlFor="eft-proof" className={LABEL_CLASS}>Proof of payment (optional)</label>
+            <label htmlFor="eft-proof" className={LABEL_CLASS}>Proof of payment</label>
             <input
               id="eft-proof"
               type="file"

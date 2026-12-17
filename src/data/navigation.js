@@ -62,15 +62,14 @@ export const SECTIONS = [
       { id: 'important-links', label: 'Important Links', icon: Link2, path: '/overview/important-links', description: 'Your link vault for bookings, press and payments.' },
     ],
   },
-  // link: true renders the section as one top-level sidebar item that opens its page directly (no folder).
   {
     id: 'plugin-hub',
     slug: 'plugin-hub',
     label: 'Plugin Hub',
     icon: Package,
-    link: true,
     pages: [
       { id: 'plugin-hub', label: 'Plugin Hub', icon: Package, path: '/plugins/hub', description: 'Browse, unlock and launch BYOM plugins.' },
+      { id: 'ticketbro', label: 'TicketBro', icon: Ticket, path: '/ticketbro', description: 'Build events, sell tickets and manage lineups and promoters.' },
     ],
   },
   {

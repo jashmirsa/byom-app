@@ -16,6 +16,8 @@ import GigGuide from './pages/booking/GigGuide'
 import AddGuestlist from './pages/guestlist/AddGuestlist'
 import GuestlistBroadcast from './pages/guestlist/GuestlistBroadcast'
 import GuestlistPassStyle from './pages/guestlist/GuestlistPassStyle'
+import TicketBroHome from './pages/ticketbro/TicketBroHome'
+import TicketBroRoutes from './pages/ticketbro/TicketBroRoutes'
 import DjPrep from './pages/dj/DjPrep'
 import BuildRider from './pages/rider/BuildRider'
 import AllRiders from './pages/rider/AllRiders'
@@ -40,6 +42,7 @@ import SystemUpdates from './pages/notifications/SystemUpdates'
 import PublicCard from './pages/card/PublicCard'
 import PublicGallery from './pages/card/PublicGallery'
 import PublicEpk from './pages/card/PublicEpk'
+import PublicEventPage from './pages/ticketbro/public/PublicEventPage'
 import Login from './pages/auth/Login'
 import SignUp from './pages/auth/SignUp'
 import ResetPassword from './pages/auth/ResetPassword'
@@ -87,6 +90,7 @@ const PAGE_COMPONENTS = {
   'guestlist-manage': AddGuestlist,
   'guestlist-broadcast': GuestlistBroadcast,
   'guestlist-pass-style': GuestlistPassStyle,
+  ticketbro: TicketBroHome,
   'dj-prep': DjPrep,
   'build-rider': BuildRider,
   'all-riders': AllRiders,
@@ -138,6 +142,7 @@ export default function App() {
       <Route path="/card/:username" element={<PublicCard />} />
       <Route path="/card/:username/gallery/:slug" element={<PublicGallery />} />
       <Route path="/epk/:username" element={<PublicEpk />} />
+      <Route path="/e/:slug" element={<PublicEventPage />} />
       <Route
         element={
           <RequireAuth>
@@ -182,6 +187,7 @@ export default function App() {
             )
           }),
         )}
+        <Route path="/ticketbro/events/*" element={<TicketBroRoutes />} />
         <Route path="/custom/:slug" element={<AdminOnly><CustomPageView /></AdminOnly>} />
       </Route>
       <Route path="*" element={<NotFound />} />

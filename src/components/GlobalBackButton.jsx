@@ -27,7 +27,8 @@ export default function GlobalBackButton() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
 
-  if (pathname === '/') return null
+  // Public event pages render their own preview bar with navigation.
+  if (pathname === '/' || pathname.startsWith('/e/')) return null
 
   const homePath = currentUser ? (isAdmin ? ADMIN_DEFAULT_PATH : DEFAULT_PATH) : '/'
   const inShell = Boolean(slot)
